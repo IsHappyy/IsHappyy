@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ศึกษาฟังก์ชัน FlowAccount ครบทั้งระบบ</title>
+<meta name="claude:search" content="บทเรียนฟังก์ชันโปรแกรมบัญชี FlowAccount ครบทุกหมวด สายเอกสารขาย ซื้อ ค่าใช้จ่าย สถานะเอกสาร ภาษี ภ.พ.30 ภ.พ.36 หัก ณ ที่จ่าย สต็อก คลังสินค้า สินทรัพย์ ค่าเสื่อม สมุดรายวัน ปิดงบ BOQ และเทียบกับแอปทะเบียนเอกสารบัญชีโรงงาน">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Noto+Serif+Thai:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #f6f3ec;
+  --sheet: #fffdf8;
+  --ink: #1c1a17;
+  --ink-2: #4a463f;
+  --ink-3: #7a7468;
+  --rule: #dcd5c6;
+  --rule-2: #ebe5d8;
+  --accent: #b4441f;
+  --accent-soft: #f3e2d9;
+  --have: #2f7a3b;
+  --have-bg: #e3f0e4;
+  --part: #8a6200;
+  --part-bg: #f6ecd2;
+  --miss: #a33a2c;
+  --miss-bg: #f6e1dd;
+  --code-bg: #efe9dc;
+  --display: "Bai Jamjuree", "IBM Plex Sans Thai", sans-serif;
+  --body: "Noto Serif Thai", "IBM Plex Sans Thai", serif;
+  --ui: "IBM Plex Sans Thai", system-ui, sans-serif;
+  --measure: 44rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #15130f;
+    --sheet: #1d1a15;
+    --ink: #ece6da;
+    --ink-2: #c2baab;
+    --ink-3: #8f877a;
+    --rule: #3a352c;
+    --rule-2: #2b2720;
+    --accent: #e7794f;
+    --accent-soft: #3a2419;
+    --have: #7cc489;
+    --have-bg: #1d3121;
+    --part: #e0b450;
+    --part-bg: #352a12;
+    --miss: #ec8a7b;
+    --miss-bg: #3a1d18;
+    --code-bg: #2a261f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: var(--body); font-size: 17px; line-height: 1.85;
+}
+a { color: var(--accent); text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+
+/* ---------- layout ---------- */
+.wrap { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 0 3.5rem; max-width: 76rem; margin: 0 auto; padding: 0 2rem; }
+.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; padding: 2.5rem 0 2rem; font-family: var(--ui); font-size: 0.82rem; line-height: 1.5; }
+.toc b { display: block; font-family: var(--display); font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 0.8rem; }
+.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: t; }
+.toc li { counter-increment: t; }
+.toc a { display: flex; gap: 0.6rem; padding: 0.3rem 0; color: var(--ink-2); text-decoration: none; border-left: 2px solid transparent; padding-left: 0.7rem; margin-left: -0.7rem; }
+.toc a::before { content: counter(t, decimal-leading-zero); color: var(--ink-3); font-variant-numeric: tabular-nums; min-width: 1.3rem; }
+.toc a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; padding-bottom: 6rem; }
+
+/* ---------- hero ---------- */
+.hero { padding: 4.5rem 0 3rem; border-bottom: 1px solid var(--rule); margin-bottom: 1rem; }
+.kicker { font-family: var(--display); font-weight: 600; font-size: 0.78rem; letter-spacing: 0.16em; color: var(--accent); text-transform: uppercase; }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(2.4rem, 5.2vw, 4.2rem); line-height: 1.12; letter-spacing: -0.01em; margin: 0.6rem 0 1.4rem; max-width: 15ch; }
+h1 em { font-style: normal; color: var(--accent); }
+.lede { font-size: 1.22rem; line-height: 1.75; color: var(--ink-2); max-width: var(--measure); margin: 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 2.5rem; margin-top: 2.4rem; font-family: var(--ui); }
+.facts div { display: flex; flex-direction: column; }
+.facts strong { font-family: var(--display); font-size: 2.1rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.facts span { font-size: 0.82rem; color: var(--ink-3); margin-top: 0.4rem; }
+
+/* ---------- sections ---------- */
+section { padding-top: 3.2rem; }
+h2 { font-family: var(--display); font-weight: 700; font-size: 1.9rem; line-height: 1.25; margin: 0 0 0.4rem; display: flex; gap: 0.9rem; align-items: baseline; }
+h2 .n { font-size: 0.95rem; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: 0.05em; }
+.sub { font-family: var(--ui); color: var(--ink-3); font-size: 0.92rem; margin: 0 0 1.6rem; }
+h3 { font-family: var(--display); font-weight: 600; font-size: 1.22rem; margin: 2.2rem 0 0.5rem; }
+h4 { font-family: var(--display); font-weight: 600; font-size: 1.02rem; margin: 1.6rem 0 0.3rem; color: var(--ink-2); }
+p, ul, ol { max-width: var(--measure); }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.3rem; margin: 0 0 1.2rem; }
+li { margin: 0.2rem 0; }
+li::marker { color: var(--ink-3); }
+.path { font-family: var(--ui); font-size: 0.86rem; background: var(--code-bg); padding: 0.1rem 0.45rem; border-radius: 4px; white-space: nowrap; }
+.acct { font-family: var(--ui); font-variant-numeric: tabular-nums; font-size: 0.88rem; color: var(--ink-2); }
+
+/* ---------- callouts ---------- */
+.note { max-width: var(--measure); border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 1rem 1.3rem; margin: 1.4rem 0; border-radius: 0 8px 8px 0; }
+.note p:last-child, .note ul:last-child { margin-bottom: 0; }
+.note b:first-child { font-family: var(--display); display: block; margin-bottom: 0.3rem; }
+.why { max-width: var(--measure); font-family: var(--ui); font-size: 0.92rem; line-height: 1.7; color: var(--ink-2); border-top: 1px dashed var(--rule); padding-top: 0.8rem; margin-top: 1rem; }
+.why::before { content: "ทำไมต้องรู้ · "; font-weight: 600; color: var(--accent); }
+
+/* ---------- flow diagram ---------- */
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; margin: 1.4rem 0 0.6rem; font-family: var(--ui); }
+.flow .step { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 0.7rem 0.9rem; min-width: 8.5rem; flex: 1 1 8.5rem; }
+.flow .step b { display: block; font-family: var(--display); font-size: 0.98rem; line-height: 1.3; }
+.flow .step small { display: block; color: var(--ink-3); font-size: 0.76rem; line-height: 1.4; margin-top: 0.25rem; }
+.flow .step .code { font-size: 0.7rem; letter-spacing: 0.08em; color: var(--accent); font-weight: 600; }
+.flow .arr { display: flex; align-items: center; padding: 0 0.35rem; color: var(--ink-3); font-size: 1.1rem; }
+.flow-label { font-family: var(--ui); font-size: 0.8rem; color: var(--ink-3); margin: 1.6rem 0 0; letter-spacing: 0.04em; }
+
+/* ---------- tables ---------- */
+.tbl { width: 100%; max-width: 100%; overflow-x: auto; margin: 1.2rem 0 1.6rem; }
+table { border-collapse: collapse; width: 100%; font-family: var(--ui); font-size: 0.88rem; line-height: 1.55; }
+th, td { text-align: left; vertical-align: top; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--rule-2); }
+thead th { font-weight: 600; color: var(--ink-3); font-size: 0.76rem; letter-spacing: 0.06em; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+tbody tr:hover { background: color-mix(in srgb, var(--sheet) 70%, transparent); }
+td b { font-family: var(--display); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.chip { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--ui); font-size: 0.75rem; font-weight: 600; padding: 0.12rem 0.55rem; border-radius: 99px; white-space: nowrap; }
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.chip.have { color: var(--have); background: var(--have-bg); }
+.chip.part { color: var(--part); background: var(--part-bg); }
+.chip.miss { color: var(--miss); background: var(--miss-bg); }
+
+/* ---------- status lanes ---------- */
+.lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.9rem; margin: 1.2rem 0 1.4rem; font-family: var(--ui); }
+.lane { background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 1rem 1.1rem; }
+.lane h5 { margin: 0 0 0.6rem; font-family: var(--display); font-size: 1rem; }
+.lane ol { list-style: none; padding: 0; margin: 0; font-size: 0.84rem; }
+.lane li { display: grid; grid-template-columns: 6.6rem 1fr; gap: 0.5rem; padding: 0.32rem 0; border-top: 1px solid var(--rule-2); line-height: 1.45; }
+.lane li:first-child { border-top: 0; }
+.lane li b { font-weight: 600; }
+.lane li span { color: var(--ink-2); }
+
+/* ---------- module cards ---------- */
+.mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 0.7rem; margin: 1.2rem 0; font-family: var(--ui); }
+.mod { background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.mod b { font-family: var(--display); font-size: 0.98rem; }
+.mod span { font-size: 0.8rem; color: var(--ink-3); line-height: 1.5; }
+.mod em { font-style: normal; font-size: 0.72rem; color: var(--accent); font-weight: 600; letter-spacing: 0.04em; margin-top: auto; padding-top: 0.3rem; }
+.mod.dim { opacity: 0.62; }
+
+/* ---------- feature list ---------- */
+.feat { border-top: 1px solid var(--rule); padding: 1.1rem 0 0.4rem; max-width: var(--measure); }
+.feat > b { font-family: var(--display); font-size: 1.08rem; font-weight: 600; display: block; margin-bottom: 0.3rem; }
+.feat p { margin-bottom: 0.6rem; }
+
+.priority { counter-reset: p; list-style: none; padding: 0; max-width: var(--measure); }
+.priority > li { counter-increment: p; display: grid; grid-template-columns: 2.4rem 1fr; gap: 0.2rem 0.8rem; padding: 1rem 0; border-top: 1px solid var(--rule); }
+.priority > li::before { content: counter(p); font-family: var(--display); font-weight: 700; font-size: 1.6rem; line-height: 1.1; color: var(--accent); grid-row: span 2; }
+.priority > li > b { font-family: var(--display); font-size: 1.08rem; }
+.priority > li > span { color: var(--ink-2); font-size: 0.97rem; }
+
+footer { margin-top: 4rem; padding-top: 1.4rem; border-top: 1px solid var(--rule); font-family: var(--ui); font-size: 0.82rem; color: var(--ink-3); max-width: var(--measure); }
+
+@media (max-width: 920px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); padding: 0 1.2rem; }
+  .toc { position: static; max-height: none; border-bottom: 1px solid var(--rule); padding: 1.2rem 0; }
+  .toc ol { columns: 2; column-gap: 1.5rem; }
+  .hero { padding-top: 2.4rem; }
+  body { font-size: 16px; }
+}
+@media (max-width: 520px) {
+  .toc ol { columns: 1; }
+  .flow .arr { transform: rotate(90deg); width: 100%; justify-content: center; padding: 0.15rem 0; }
+  .facts { gap: 1.5rem; }
+}
+@media print {
+  .toc { display: none; }
+  .wrap { grid-template-columns: 1fr; }
+  body { background: #fff; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav class="toc" aria-label="สารบัญ">
+  <b>สารบัญ</b>
+  <ol>
+    <li><a href="#source">ศึกษาจากอะไร</a></li>
+    <li><a href="#map">แผนที่ทั้งระบบ</a></li>
+    <li><a href="#chain">หัวใจ: สายเอกสาร</a></li>
+    <li><a href="#status">สถานะเอกสาร</a></li>
+    <li><a href="#setup">ตั้งค่าก่อนเปิดบิล</a></li>
+    <li><a href="#sales">ฟังก์ชันขาย</a></li>
+    <li><a href="#buy">ฟังก์ชันซื้อ</a></li>
+    <li><a href="#expense">ค่าใช้จ่ายและการจ่ายเงิน</a></li>
+    <li><a href="#tax">ภาษี</a></li>
+    <li><a href="#stock">สต็อกและคลัง</a></li>
+    <li><a href="#asset">สินทรัพย์</a></li>
+    <li><a href="#books">สมุดบัญชีและรายงาน</a></li>
+    <li><a href="#close">ปิดงบ</a></li>
+    <li><a href="#boq">BOQ งานโปรเจกต์</a></li>
+    <li><a href="#import">นำเข้าข้อมูล</a></li>
+    <li><a href="#compare">เทียบกับแอปของเรา</a></li>
+    <li><a href="#next">ควรทำอะไรต่อ</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<header class="hero">
+  <div class="kicker">บทเรียน · โปรแกรมบัญชีออนไลน์</div>
+  <h1>FlowAccount ทั้งระบบ <em>เรียงจากเอกสารใบแรก</em> ถึงปิดงบ</h1>
+  <p class="lede">โปรแกรมบัญชีไม่ได้เริ่มจากผังบัญชี มันเริ่มจากเอกสาร ทุกใบที่เปิดจะส่งต่อข้อมูลให้ใบถัดไป และทุกครั้งที่สถานะเปลี่ยน ระบบจะลงบัญชีให้เอง บทเรียนนี้ไล่ตามลำดับนั้น แล้วปิดท้ายด้วยการเทียบว่าแอปของเรามีอะไรแล้ว ขาดอะไร และควรเติมอะไรก่อน</p>
+  <div class="facts">
+    <div><strong>141</strong><span>บทความคู่มือที่อ่าน</span></div>
+    <div><strong>15</strong><span>หมวดที่เกี่ยวกับงานโรงงาน</span></div>
+    <div><strong>2</strong><span>คลิปสอน (อ่านจากคำบรรยาย)</span></div>
+    <div><strong>108</strong><span>นาทีของคลิปรวมกัน</span></div>
+  </div>
+</header>
+
+<!-- 01 ------------------------------------------------------------------ -->
+<section id="source">
+  <h2><span class="n">01</span>ศึกษาจากอะไร และดูอะไรไม่ได้</h2>
+  <p class="sub">บอกให้ชัดก่อน ว่าความรู้ในหน้านี้มาจากไหน</p>
+  <p>แหล่งที่หนึ่งคือ <b>คำบรรยายภาษาไทยของคลิปทั้งสองตัว</b> ที่ส่งมา ซึ่งเป็นคลิปสอนของ FlowAccount เอง ยาว 34 และ 74 นาที อ่านครบทุกประโยค</p>
+  <p>แหล่งที่สองคือ <b>ศูนย์ช่วยเหลือทางการของ FlowAccount</b> ที่ flowaccount.com/help-center ซึ่งมีบทความ 241 เรื่องใน 24 หมวด ผมเลือกอ่าน 141 เรื่องจาก 15 หมวดที่เกี่ยวกับงานบัญชีของโรงงาน และข้ามหมวดที่ไม่เกี่ยว ได้แก่ เงินเดือน ระบบ POS หน้าร้าน การเชื่อม e-Commerce แอปมือถือ การเชื่อมธนาคาร KBank/ttb และศูนย์พาร์ทเนอร์ของสำนักงานบัญชี</p>
+  <div class="note">
+    <b>สิ่งที่ยังดูไม่ได้</b>
+    <p>ผมยังไม่เห็น <b>ภาพหน้าจอในคลิป</b> เลย เพราะเครือข่ายของ session นี้ดึงไฟล์วิดีโอจาก YouTube ไม่ได้ จึงบอกไม่ได้ว่าปุ่มอยู่ตรงไหน หรือหน้าจอหน้าตาเป็นอย่างไร สิ่งที่สอนในหน้านี้คือ <b>ระบบทำอะไร และทำงานด้วยหลักอะไร</b> ซึ่งคู่มือเขียนไว้ละเอียดกว่าในคลิปมาก</p>
+  </div>
+</section>
+
+<!-- 02 ------------------------------------------------------------------ -->
+<section id="map">
+  <h2><span class="n">02</span>แผนที่ทั้งระบบ</h2>
+  <p class="sub">FlowAccount แบ่งงานเป็นกลุ่มตามลำดับนี้ กล่องสีจางคือหมวดที่ข้ามไป</p>
+  <div class="mods">
+    <div class="mod"><b>ตั้งค่า</b><span>บริษัท ผู้ใช้ เลขเอกสาร ผังบัญชี ช่องทางเงิน ล็อกงวด</span><em>17 บทความ</em></div>
+    <div class="mod"><b>ขาย</b><span>เสนอราคา → วางบิล → ใบกำกับ → ใบเสร็จ มัดจำ แบ่งงวด ลด/เพิ่มหนี้</span><em>30 บทความ</em></div>
+    <div class="mod"><b>ซื้อ</b><span>ใบสั่งซื้อ → ใบรับสินค้า แบ่งรับ ลดหนี้ฝั่งซื้อ</span><em>5 บทความ</em></div>
+    <div class="mod"><b>ค่าใช้จ่าย</b><span>บันทึกค่าใช้จ่าย เงินสดย่อย สำรองจ่าย ใบเตรียมจ่าย</span><em>12 บทความ</em></div>
+    <div class="mod"><b>ภาษี</b><span>จัดการภาษีซื้อ ภ.พ.30 ภ.พ.36 หัก ณ ที่จ่าย</span><em>5 บทความ</em></div>
+    <div class="mod"><b>สต็อก</b><span>สินค้า หลายหน่วยนับ หลายคลัง โอนคลัง ปรับยอด</span><em>11 บทความ</em></div>
+    <div class="mod"><b>สินทรัพย์</b><span>ทะเบียนสินทรัพย์ ค่าเสื่อมราคา</span><em>2 บทความ</em></div>
+    <div class="mod"><b>รายงานบัญชี</b><span>สมุดรายวัน 5 เล่ม งบทดลอง งบการเงิน กำไรตามโปรเจกต์</span><em>15 บทความ</em></div>
+    <div class="mod"><b>ปิดงบ</b><span>กระทบยอดธนาคาร นำเข้า statement ปิดงวด</span><em>8 บทความ</em></div>
+    <div class="mod"><b>รูปแบบเอกสาร</b><span>เลขรัน หัวเอกสาร โลโก้ หลายสกุลเงิน หลาย VAT</span><em>20 บทความ</em></div>
+    <div class="mod"><b>BOQ</b><span>ใบแจ้งปริมาณงาน แยกวัสดุ/ค่าแรง แบ่งงวด</span><em>7 บทความ</em></div>
+    <div class="mod"><b>แดชบอร์ด · AutoKey · e-Tax</b><span>ภาพรวม สแกนบิล ใบกำกับอิเล็กทรอนิกส์</span><em>8 บทความ</em></div>
+    <div class="mod dim"><b>เงินเดือน</b><span>Payroll, KCash Connect</span><em>ข้าม · 34</em></div>
+    <div class="mod dim"><b>POS · e-Commerce</b><span>หน้าร้าน, Lazada, Shopee</span><em>ข้าม · 18</em></div>
+    <div class="mod dim"><b>แอปมือถือ · ธนาคาร</b><span>iOS, Android, KBank, ttb</span><em>ข้าม · 34</em></div>
+  </div>
+</section>
+
+<!-- 03 ------------------------------------------------------------------ -->
+<section id="chain">
+  <h2><span class="n">03</span>หัวใจของระบบ: สายเอกสาร</h2>
+  <p class="sub">ถ้าเข้าใจหัวข้อนี้ข้อเดียว ที่เหลือทั้งหมดจะง่ายขึ้นมาก</p>
+  <p>FlowAccount ไม่ได้ให้คุณสร้างเอกสารทีละใบแยกกัน แต่ให้ <b>"อัปเดต" เอกสารใบหนึ่งไปเป็นใบถัดไป</b> ด้วยการกดที่สถานะของมัน รายการสินค้า ลูกค้า ราคา และเลขอ้างอิงจะวิ่งตามไปเอง ใบต้นทางเปลี่ยนสถานะให้รู้ว่าถูกใช้ไปแล้ว</p>
+
+  <p class="flow-label">ขาเข้าเงิน (ขายเชื่อ)</p>
+  <div class="flow">
+    <div class="step"><span class="code">QT</span><b>ใบเสนอราคา</b><small>รออนุมัติ → อนุมัติ</small></div>
+    <div class="arr">→</div>
+    <div class="step"><span class="code">BL</span><b>ใบวางบิล</b><small>ถ้ามี · แจ้งยอดก่อน</small></div>
+    <div class="arr">→</div>
+    <div class="step"><span class="code">INV</span><b>ใบกำกับภาษี / ใบแจ้งหนี้</b><small>ลงบัญชีรายได้ + ลูกหนี้</small></div>
+    <div class="arr">→</div>
+    <div class="step"><span class="code">RE</span><b>ใบเสร็จรับเงิน</b><small>กด "เก็บเงิน" → ลงสมุดรับ</small></div>
+  </div>
+
+  <p class="flow-label">ขาเข้าเงิน (ขายสด)</p>
+  <div class="flow">
+    <div class="step"><span class="code">CA</span><b>ขายเงินสด · ใบกำกับภาษี/ใบเสร็จ</b><small>ใบเดียวจบ ออกรายได้ VAT และรับเงินพร้อมกัน</small></div>
+  </div>
+
+  <p class="flow-label">ขาออกเงิน</p>
+  <div class="flow">
+    <div class="step"><span class="code">PO</span><b>ใบสั่งซื้อ</b><small>รออนุมัติ → อนุมัติ</small></div>
+    <div class="arr">→</div>
+    <div class="step"><span class="code">RI</span><b>ใบรับสินค้า</b><small>เพิ่มสต็อก + เจ้าหนี้</small></div>
+    <div class="arr">→</div>
+    <div class="step"><span class="code">PV</span><b>ใบเตรียมจ่าย</b><small>รวมหลายใบ จ่ายทีเดียว</small></div>
+    <div class="arr">→</div>
+    <div class="step"><span class="code">ชำระ</span><b>บันทึกจ่ายเงิน</b><small>ลงสมุดจ่าย + ออก 50 ทวิ</small></div>
+  </div>
+
+  <h3>กฎสามข้อที่ทำให้สายเอกสารทำงาน</h3>
+  <ol>
+    <li><b>สร้างต่อจากสถานะ ไม่ใช่สร้างใหม่</b> — คลิกที่สถานะของใบเดิม แล้วเลือก "สร้างใบกำกับภาษี" "สร้างใบเสร็จ" "สร้างใบลดหนี้" ระบบจะคัดลอกข้อมูลและผูกเลขอ้างอิงให้</li>
+    <li><b>การรับเงินคือคนละขั้นกับการออกเอกสาร</b> — ใบเสร็จที่เพิ่งสร้างยังอยู่ "รอดำเนินการ" จนกว่าจะกด "เก็บเงิน" แล้วเลือกช่องทาง เงินสด โอน หรือเช็ค ตอนนั้นระบบถึงลงสมุดรายวันรับ คลิปเน้นจุดนี้หลายครั้ง</li>
+    <li><b>แก้ใบต้นทางต้องย้อนลำดับ</b> — ถ้าใบกำกับภาษีถูกนำไปทำใบเสร็จรวมแล้ว ต้องลบใบเสร็จรวม → รีเซ็ตใบวางบิลรวม → ลบใบกำกับออกจากชุด → รีเซ็ตใบกำกับ → แก้ → แล้วไล่สร้างกลับขึ้นมาใหม่</li>
+  </ol>
+  <p class="why">ใบสามใบในสายเดียวกันเป็นหลักฐานของเหตุการณ์เดียว ถ้าแก้ใบกลางโดยไม่ย้อนลำดับ ตัวเลขในใบเสร็จกับใบกำกับจะไม่ตรงกัน และบัญชีที่ลงไปแล้วจะผิด</p>
+</section>
+
+<!-- 04 ------------------------------------------------------------------ -->
+<section id="status">
+  <h2><span class="n">04</span>สถานะเอกสาร แต่ละชนิดไม่เหมือนกัน</h2>
+  <p class="sub">สถานะไม่ได้มีไว้ดูเฉย ๆ ทุกครั้งที่เปลี่ยน ระบบจะลงบัญชีหรือเปิดปุ่มทำงานถัดไปให้</p>
+  <div class="lanes">
+    <div class="lane"><h5>ใบเสนอราคา</h5><ol>
+      <li><b>รออนุมัติ</b><span>เพิ่งสร้าง รอลูกค้าหรือผู้มีอำนาจ</span></li>
+      <li><b>อนุมัติ</b><span>ลูกค้าตกลง หรือหัวหน้าอนุมัติ</span></li>
+      <li><b>ไม่อนุมัติ</b><span>ลูกค้าปฏิเสธ</span></li>
+      <li><b>รีเซ็ต</b><span>กลับไปรออนุมัติ</span></li>
+    </ol></div>
+    <div class="lane"><h5>ใบวางบิล</h5><ol>
+      <li><b>รอวางบิล</b><span>สร้างแล้ว ยังไม่ส่ง</span></li>
+      <li><b>วางบิลแล้ว</b><span>ส่งให้ลูกค้าแล้ว</span></li>
+      <li><b>เปิดบิลแล้ว</b><span>นำไปออกใบกำกับภาษีแล้ว</span></li>
+      <li><b>ยกเลิก</b><span>ไม่ใช้เลขนี้</span></li>
+    </ol></div>
+    <div class="lane"><h5>ใบกำกับภาษี / ใบแจ้งหนี้</h5><ol>
+      <li><b>รอดำเนินการ</b><span>ออกแล้ว รอขั้นต่อไป</span></li>
+      <li><b>วางบิลแล้ว</b><span>รวมเข้าใบวางบิลรวมแล้ว</span></li>
+      <li><b>รอเก็บเงิน</b><span>รอรับชำระ</span></li>
+      <li><b>ยกเลิก</b><span>ไม่ใช้เลขนี้</span></li>
+    </ol></div>
+    <div class="lane"><h5>ใบเสร็จรับเงิน</h5><ol>
+      <li><b>รอดำเนินการ</b><span>ออกแล้ว ยังไม่ได้เงิน</span></li>
+      <li><b>เก็บเงินแล้ว</b><span>กดเก็บเงิน ระบุช่องทาง</span></li>
+      <li><b>ยกเลิก</b><span>ไม่ใช้เลขนี้</span></li>
+    </ol></div>
+    <div class="lane"><h5>ใบสั่งซื้อ</h5><ol>
+      <li><b>รอดำเนินการ</b><span>รอผู้มีอำนาจ</span></li>
+      <li><b>อนุมัติ</b><span>สั่งของได้</span></li>
+      <li><b>แบ่งจ่าย</b><span>ทยอยรับของ/ทยอยจ่าย</span></li>
+      <li><b>สร้างใบรับสินค้า</b><span>ใช้ไปแล้ว</span></li>
+    </ol></div>
+    <div class="lane"><h5>ใบรับสินค้า · ค่าใช้จ่าย</h5><ol>
+      <li><b>รอดำเนินการ</b><span>บันทึกแล้ว</span></li>
+      <li><b>อนุมัติ</b><span>นำไปจัดการภาษีซื้อได้</span></li>
+      <li><b>ชำระเงินแล้ว</b><span>จ่ายแล้ว ลงสมุดจ่าย</span></li>
+      <li><b>รอใบกำกับภาษี</b><span>สถานะภาษีซื้อ แยกต่างหาก</span></li>
+    </ol></div>
+  </div>
+
+  <h3>กฎการแก้ไขและการลบ</h3>
+  <ul>
+    <li><b>แก้ได้โดยไม่ต้องรีเซ็ต</b> เฉพาะข้อมูลที่ไม่กระทบตัวเลข ได้แก่ ที่อยู่ลูกค้า โปรเจกต์ รายละเอียด หมายเหตุ และโน้ตภายใน</li>
+    <li><b>แก้ตัวเลขต้องรีเซ็ต</b> ให้กลับไปสถานะแรกก่อน (รอดำเนินการ / รออนุมัติ / รอวางบิล)</li>
+    <li><b>แก้เลขที่เอกสารได้</b> เฉพาะใบที่อยู่ "รอดำเนินการ" หรือ "รออนุมัติ" และต้องอยู่ในรูปแบบเลขรันที่ตั้งไว้ ระบบเก็บประวัติการแก้ไว้</li>
+    <li><b>ลบได้</b> เฉพาะใบที่อยู่สถานะรอ แต่ <b>ใบกำกับภาษี ขายเงินสด ใบเสร็จ และใบหัก ณ ที่จ่าย ต้องลบจากเลขล่าสุดก่อน</b> ห้ามลบเลขกลางทิ้ง เพราะเลขใบกำกับภาษีต้องต่อเนื่อง ส่วนเอกสารอื่นลบระหว่างเลขได้</li>
+    <li><b>สมุดรายวันที่บันทึกเอง ลบไม่ได้เลย</b> แม้อยู่สถานะรอ ทำได้แค่ยกเลิก</li>
+  </ul>
+  <p class="why">กรมสรรพากรตรวจความต่อเนื่องของเลขใบกำกับภาษี เลขที่หายไปตรงกลางคือสัญญาณว่ามีการทำลายเอกสาร ระบบจึงบังคับลำดับการลบ</p>
+</section>
+
+<!-- 05 ------------------------------------------------------------------ -->
+<section id="setup">
+  <h2><span class="n">05</span>ตั้งค่าก่อนเปิดบิลใบแรก</h2>
+  <p class="sub">คลิปทั้งสองตัวเปิดด้วยเรื่องนี้ และคู่มือย้ำว่าตั้งผิดตั้งแต่ต้น งบจะผิดทั้งปี</p>
+
+  <h3>ตั้งค่าด้านบัญชี มีสี่เรื่อง</h3>
+  <div class="feat"><b>1 · ตั้งค่าบันทึกบัญชี — รับรู้รายได้ตอนไหน</b>
+    <p>เลือกว่าจะรับรู้รายได้ที่ <b>ใบกำกับภาษี</b> หรือที่ <b>ใบวางบิล</b> ตามลักษณะธุรกิจ ถ้าไม่ได้ตั้งที่ใบวางบิล ใบวางบิลจะเป็นแค่หนังสือแจ้งยอด ไม่ลงบัญชี ถ้าตั้งที่ใบวางบิล ใบวางบิลจะลงลูกหนี้ทันที</p>
+    <p>เรื่องนี้ผูกกับ <b>จุดรับรู้ภาษี</b> ที่คลิปอธิบาย: ธุรกิจขายสินค้า VAT เกิดตอนส่งมอบของ ส่วนธุรกิจบริการ VAT เกิดตอนได้รับเงิน โรงงานรับจ้างผลิตจึงต้องดูว่างานแต่ละแบบเป็นขายของหรือให้บริการ</p>
+  </div>
+  <div class="feat"><b>2 · ตั้งค่างวดบัญชี</b><p>กำหนดรอบบัญชี รายเดือน ไตรมาส หรือปี ให้ตรงกับรอบปิดงบและยื่นภาษี</p></div>
+  <div class="feat"><b>3 · ล็อกงวดบัญชี</b><p>เมื่อปิดงบหรือยื่นภาษีเดือนไหนไปแล้ว ให้ล็อกเดือนนั้น เอกสารที่ลงวันที่ก่อนวันล็อกจะแก้ไม่ได้ ระบบเก็บประวัติว่าใครล็อกหรือปลดล็อกเมื่อไร</p></div>
+  <div class="feat"><b>4 · ตั้งค่ายอดเริ่มต้น</b><p>บันทึกยอดยกมาจากงบเดิม ถ้าเพิ่งย้ายมาใช้ระบบกลางปี ผังบัญชีที่ตั้งเป็น "บัญชีคุม" จะไม่ขึ้นในหน้านี้</p></div>
+
+  <h3>ตั้งค่าฟังก์ชันเอกสาร — VAT ส่วนลด หัก ณ ที่จ่าย</h3>
+  <p>แต่ละอย่างเลือกได้ว่าจะแสดงแบบ <b>แยกรายการ</b> (คอลัมน์ในแต่ละบรรทัดสินค้า) หรือ <b>ท้ายรายการ</b> (สรุปท้ายเอกสาร) หัก ณ ที่จ่ายกับส่วนลดเลือก "ไม่แสดง" ได้ แต่ VAT ไม่มีตัวเลือกนั้น</p>
+  <p>ถ้าเปิด <b>VAT แยกรายการ</b> เอกสารใบเดียวจะมีสินค้า 7% ปนกับ 0% หรือยกเว้นได้ ระบบคำนวณแยกกลุ่มให้ ตั้งเป็นค่าเริ่มต้นทั้งระบบได้ หรือเปิดเฉพาะบางใบที่ยังอยู่สถานะรอ</p>
+
+  <h3>เลขที่เอกสาร — เลือกรูปแบบให้ถูกตั้งแต่ต้น</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>รูปแบบ</th><th>ตัวอย่าง</th><th>ข้อดี</th><th>ข้อจำกัด</th></tr></thead>
+    <tbody>
+      <tr><td><b>ต่อเนื่อง</b></td><td class="acct">INV000001</td><td>เรียบง่าย</td><td>ลืมออกเอกสารเดือนก่อน แทรกย้อนหลังไม่ได้</td></tr>
+      <tr><td><b>ปี-เดือน-วัน</b></td><td class="acct">202401010001</td><td>รู้วันที่จากเลข</td><td>เลขยาว</td></tr>
+      <tr><td><b>ปี-เดือน</b></td><td class="acct">2024010001</td><td>ขึ้นเดือนใหม่นับ 1 ใหม่ <b>ออกเอกสารย้อนหลังได้</b></td><td>—</td></tr>
+      <tr><td><b>ปี</b></td><td class="acct">2024000001</td><td>หาง่าย</td><td>แทรกย้อนหลังในปีไม่ได้</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>นำหน้าได้ 3 ตัวอักษร ไทยหรืออังกฤษ ลำดับ 4 หรือ 5 หลัก</li>
+    <li><b>FlowAccount ใช้ปี ค.ศ. ในเลขเอกสาร ยังไม่รองรับ พ.ศ.</b></li>
+    <li><b>สร้างเอกสารย้อนหลังได้เฉพาะรูปแบบปี-เดือน</b> และต้องเปลี่ยนวันที่ก่อนกดบันทึกครั้งแรก เพราะบันทึกแล้วเลขจะไม่เปลี่ยนตาม</li>
+  </ul>
+
+  <h3>ช่องทางการเงิน</h3>
+  <p>เพิ่มบัญชีธนาคาร เงินสด และ <b>วงเงินสดย่อย</b> ไว้ที่ ตั้งค่าธุรกิจ › ช่องทางการเงิน ทุกครั้งที่กดเก็บเงินหรือจ่ายเงิน จะต้องเลือกจากรายการนี้</p>
+</section>
+
+<!-- 06 ------------------------------------------------------------------ -->
+<section id="sales">
+  <h2><span class="n">06</span>ฟังก์ชันขาย</h2>
+  <p class="sub">หมวดที่ใหญ่ที่สุด 30 บทความ เรียงจากใช้บ่อยไปใช้น้อย</p>
+
+  <div class="feat"><b>ใบเสนอราคา</b>
+    <p>เลือกลูกค้าจากสมุดรายชื่อ ระบบดึงที่อยู่และเลขผู้เสียภาษีมาให้ เลือกออกในนามสำนักงานใหญ่หรือสาขาที่เท่าไร กำหนดเครดิตเทอมเป็นจำนวนวัน ผูกโปรเจกต์ เลือกราคา <b>รวม VAT หรือไม่รวม VAT</b> แล้วใส่รายการสินค้า</p>
+  </div>
+  <div class="feat"><b>ใบวางบิลรวม</b>
+    <p>รวมใบกำกับภาษีหลายใบของลูกค้ารายเดียวเป็นบิลเดียว สร้างได้สามทาง: เลือกหลายใบในหน้ารายการ · กดจากสถานะของใบกำกับ · หรือสร้างจากเมนูใบวางบิลแล้วเลือกเอกสาร <b>ถ้าใบกำกับนั้นมีใบลดหนี้หรือเพิ่มหนี้ผูกอยู่ จะพ่วงติดมาเอง</b></p>
+  </div>
+  <div class="feat"><b>ใบเสร็จรวม</b><p>เหมือนกัน รับเงินหลายใบกำกับในใบเสร็จเดียว สร้างจากใบกำกับ จากใบวางบิลรวม หรือจากเมนูใบเสร็จ</p></div>
+  <div class="feat"><b>ใบลดหนี้</b>
+    <p>สร้างจากสถานะของใบกำกับต้นทาง หรือจากเมนูแล้วเลือกลูกค้าและเอกสาร เลือกว่า <b>คืนสินค้าหรือไม่คืน</b> ถ้าคืน ระบบเพิ่มสต็อกกลับให้ ต้องระบุสาเหตุ</p>
+    <p><b>ใบลดหนี้แยก</b> — ไม่ผูกกับใบกำกับใบเดียว กรอกเลขอ้างอิงเอง แล้วนำไป <b>หักในใบวางบิลรวมหรือใบเสร็จรวมรอบถัดไป</b> ได้</p>
+  </div>
+  <div class="feat"><b>ใบเพิ่มหนี้</b><p>ตรงข้ามกับใบลดหนี้ ใช้เมื่อต้องเก็บเงินเพิ่ม เลือกได้ว่าจะปรับราคาหรือตัดสต็อกเพิ่ม ระบบคำนวณราคาคงเหลือใหม่และลงบัญชีให้</p></div>
+  <div class="feat"><b>ใบส่งของ</b>
+    <p>ไม่ใช่เอกสารแยก แต่เป็น <b>มุมมองพิมพ์</b> ของเอกสารขายใบใดก็ได้ กดพิมพ์แล้วติ๊ก "ใบส่งของ" จะได้เอกสารที่มีชื่อสินค้า รหัส จำนวน หน่วย <b>โดยไม่มีราคา</b> และใช้ที่อยู่จัดส่งจากสมุดรายชื่อ</p>
+  </div>
+  <div class="feat"><b>แบ่งจ่ายจากใบเสนอราคา</b>
+    <p>งานใหญ่ที่เก็บเงินหลายงวด กดจากสถานะใบเสนอราคา เลือกแบ่ง <b>ตามยอด/เปอร์เซ็นต์</b> หรือ <b>ตามจำนวนสินค้า</b> งวดถัดไปกดจากใบเดิมได้เรื่อย ๆ ถ้าเป็นสินค้านับสต็อก เลือกได้ว่าจะตัดสต็อกงวดไหน ถ้าไม่เลือก ระบบตัดงวดสุดท้าย ดูประวัติทุกงวดได้ที่ท้ายใบเสนอราคา</p>
+  </div>
+  <div class="feat"><b>แบ่งรับชำระจากใบกำกับภาษี</b><p>ลูกค้าทยอยจ่ายใบกำกับใบเดียว กดจากสถานะ เลือก "แบ่งรับชำระเงิน" แล้วออกใบเสร็จตามยอดที่ได้จริงแต่ละครั้ง ใช้ได้เฉพาะใบกำกับขายเชื่อ</p></div>
+  <div class="feat"><b>มัดจำและรับเงินล่วงหน้า</b>
+    <p>วิธีที่คู่มือสอน: สร้าง "สินค้า" ประเภทไม่นับสต็อกชื่อ "เงินมัดจำ" แล้ว <b>ผูกผังบัญชีรายได้ไปที่บัญชีหนี้สิน</b> แทนรายได้ เช่น</p>
+    <ul><li class="acct">21921 เงินมัดจำรับ</li><li class="acct">21924 ค่าสินค้ารับล่วงหน้า</li><li class="acct">21925 ค่าบริการรับล่วงหน้า</li></ul>
+    <p>ออกใบกำกับภาษีด้วยสินค้าตัวนี้ VAT จะเกิดตอนรับมัดจำ แต่รายได้ยังไม่เกิด พอส่งของจริงค่อยออกเอกสารขาย แล้วหักมัดจำออก ถ้ามัดจำมากกว่าสองงวดก็ทำซ้ำขั้นแรกทุกงวด</p>
+  </div>
+  <div class="feat"><b>ปรับลดท้ายเอกสาร</b>
+    <p>รายการที่ลดยอดรับจริงแต่ไม่ใช่ส่วนลดสินค้า: <b>เงินประกันผลงาน</b> (retention ของงานรับเหมา) <b>ค่านายหน้า</b> และ <b>ปัดเศษ</b> ใส่ตอนสร้างใบเสร็จ หรือตอนกดเก็บเงิน ระบบหักและลงบัญชีให้ ยอดเงินประกันที่ถูกหักไว้ ดูได้จากรายงานการเก็บเงิน</p>
+  </div>
+  <div class="feat"><b>เงินขาด/เงินเกิน และรับหลายช่องทาง</b>
+    <p>ลูกค้าจ่าย 6,525 บาท สำหรับบิล 6,524.67 บาท — แก้ยอดรับสุทธิ เลือกเหตุผล "เงินขาดเงินเกิน" 0.33 บาท</p>
+    <p>บิล 107,000 บาท จ่ายโอน 100,000 กับเงินสด 7,000 — กด "เพิ่มช่องทาง" ใส่ทีละช่องทาง ถ้ายอดรวมไม่ตรง ส่วนต่างไปอยู่ที่ "เงินขาด/เงินเกิน" อัตโนมัติ</p>
+  </div>
+  <div class="feat"><b>รับเงินด้วยเช็ค</b><p>บันทึกสองช่วง: <b>ข้อมูลหน้าเช็ค</b> (ธนาคาร วันที่หน้าเช็ค เลขที่) ตอนรับ และ <b>ข้อมูลการฝากเช็ค</b> (วันที่นำฝาก บัญชีที่ฝาก) ตอนนำเข้าธนาคาร เงินเข้าบัญชีบริษัทจริงตอนขั้นที่สอง</p></div>
+  <div class="feat"><b>ใบเสร็จรับเงินอื่น ๆ</b><p>รับเงินที่ไม่ใช่จากการขาย เช่น เงินประกันผลงานคืน เงินลงทุน ค่ามัดจำอุปกรณ์ เลือก "รับเงินอื่นๆ" ตอนสร้างใบเสร็จ</p></div>
+  <div class="feat"><b>ขายเงินสด และใบกำกับภาษีอย่างย่อ</b>
+    <p>ขายเงินสดคือใบเดียวที่ออกรายได้ VAT และรับเงินพร้อมกัน ใบกำกับภาษีอย่างย่อต้องมีคำว่า "ใบกำกับภาษีอย่างย่อ" ชื่อ ที่อยู่ เลขผู้เสียภาษีของผู้ขาย เลขที่ วันที่ ชื่อ ชนิด ปริมาณ มูลค่าสินค้า และจำนวน VAT พิมพ์ลงกระดาษเทอร์มอล 80 มม. ได้</p>
+  </div>
+  <div class="feat"><b>นำเข้ายอดขาย</b><p>อัปโหลด .xlsx .xls .csv ไม่เกิน 5 MB สร้างเอกสารขายเงินสดเป็นชุด ตัดสต็อกให้ด้วย ดูตัวอย่าง 10 แถวแรกก่อนนำเข้า</p></div>
+  <div class="feat"><b>หลายสกุลเงิน</b><p>ออกใบแจ้งหนี้เป็นสกุลต่างประเทศได้ ระบบแปลงเป็นบาทเพื่อลงบัญชี</p></div>
+</section>
+
+<!-- 07 ------------------------------------------------------------------ -->
+<section id="buy">
+  <h2><span class="n">07</span>ฟังก์ชันซื้อ</h2>
+  <p class="sub">สั้นกว่าฝั่งขาย แต่มีสองเรื่องที่โรงงานใช้ทุกวัน: แบ่งรับของ และลดหนี้จากผู้ขาย</p>
+
+  <div class="feat"><b>ใบสั่งซื้อ</b><p>สถานะ รอดำเนินการ → อนุมัติ → สร้างใบรับสินค้า หรือ สร้างค่าใช้จ่าย หรือ ยกเลิก สถานะอนุมัติมีไว้รอผู้มีอำนาจก่อนสั่งของ ส่งให้ผู้ขายทางอีเมลหรือลิงก์ LINE ได้</p></div>
+  <div class="feat"><b>ใบรับสินค้า</b>
+    <p>สร้างได้สองทาง: <b>แปลงจากใบสั่งซื้อ</b> หรือ <b>สร้างใหม่โดยไม่มีใบสั่งซื้อ</b> (ไปซื้อเองหน้าร้าน) บันทึกแล้วเพิ่มสต็อกทันที ท้ายเอกสารมีปุ่ม "เพิ่มการชำระเงิน" ถ้าจ่ายแล้วกดได้เลย ถ้ายังไม่จ่ายก็ปล่อยไว้เป็นเจ้าหนี้</p>
+  </div>
+  <div class="feat"><b>แบ่งรับ/แบ่งจ่ายจากใบสั่งซื้อ</b>
+    <p>กดจากสถานะใบสั่งซื้อ เลือก "แบ่งจ่ายใบรับสินค้า" มีสองแบบ</p>
+    <ul>
+      <li><b>ตามจำนวนสินค้า</b> — ของมาไม่ครบ ทยอยรับ ใส่จำนวนที่มาจริง ระบบเพิ่มสต็อกเท่านั้น</li>
+      <li><b>ตามยอด/เปอร์เซ็นต์</b> — ทยอยจ่ายเงินเป็นงวดให้ผู้ขาย</li>
+    </ul>
+    <p>ใบสั่งซื้อเปลี่ยนเป็นสถานะ "แบ่งจ่าย" กดแบ่งต่อจากใบเดิมได้จนครบ ถ้าเป็นค่าบริการไม่มีสต็อก ให้สร้างเป็น "ค่าใช้จ่าย" จากใบสั่งซื้อแทน</p>
+  </div>
+  <div class="feat"><b>ลดหนี้ฝั่งซื้อ</b>
+    <p>ผู้ขายส่งใบลดหนี้มา มีสองกรณี: <b>ได้เงินคืน</b> หรือ <b>นำไปหักกับบิลใบอื่น</b> ถ้าคืนของด้วย ต้องไปปรับลดสต็อกเองที่หน้าสินค้า › ปรับยอดคงคลัง เลือกคลัง ปรับลด ระบุสาเหตุ และใส่วันที่ให้ตรงวันที่คืนของ</p>
+  </div>
+</section>
+
+<!-- 08 ------------------------------------------------------------------ -->
+<section id="expense">
+  <h2><span class="n">08</span>ค่าใช้จ่ายและการจ่ายเงิน</h2>
+  <p class="sub">แยกจากฝั่งซื้อ เพราะค่าใช้จ่ายส่วนใหญ่ไม่มีของเข้าคลัง</p>
+
+  <div class="feat"><b>บันทึกค่าใช้จ่าย</b><p>เมนูค่าใช้จ่าย › สร้าง › เลือกค่าใช้จ่ายหรือเงินเดือน เลือก <b>หมวดหมู่</b> ซึ่งผูกกับผังบัญชี มีชุดหมวดหมู่สำหรับนักบัญชีแยกให้เลือกละเอียดกว่า แก้หมวดหมู่ทีหลังได้แม้เปลี่ยนสถานะแล้ว ระบบลงบัญชีปรับให้</p></div>
+  <div class="feat"><b>เงินสดย่อย</b><p>เพิ่มวงเงินสดย่อยที่ช่องทางการเงิน เติมเงินโดยระบุวันที่ จำนวน และเติมจากบัญชีไหน พอจ่ายค่าใช้จ่ายเล็ก ๆ ให้เลือกช่องทาง "เงินสดย่อย" แล้วเลือกวงเงิน</p></div>
+  <div class="feat"><b>พนักงานสำรองจ่าย</b><p>บันทึกค่าใช้จ่ายตามปกติแล้วกดชำระ พอถึงวันคืนเงินพนักงาน ใช้เอกสาร "เตรียมจ่าย › ชำระหนี้/จ่ายเงินทุน" ซึ่งเลือกบัญชีได้เฉพาะหมวดหนี้สินและส่วนของผู้ถือหุ้น</p></div>
+  <div class="feat"><b>ใบเตรียมจ่าย</b>
+    <p>รวมใบรับสินค้าและค่าใช้จ่ายของผู้ขายหลายใบเป็นชุดเดียว ส่งให้ผู้อนุมัติดูก่อนจ่าย มีแบบ <b>ผู้ขายรายเดียว</b> และ <b>หลายผู้ขาย</b> ในใบเดียว ถ้าผู้ขายมีบัญชีรับเงินต่างกัน ระบบจัดกลุ่มแยกให้</p>
+    <p>สถานะ: จ่ายบางราย → "ชำระบางส่วน" · จ่ายครบ → "ชำระเงินแล้ว" ดาวน์โหลดไฟล์จ่ายผ่าน K Cash Connect Plus หรือ SCB Anywhere ได้ แนบ e-WHT ไปในไฟล์ได้</p>
+  </div>
+  <div class="feat"><b>นำส่งภาษีหัก ณ ที่จ่ายที่ค้าง</b><p>ภาษีที่หักไว้จะค้างอยู่ในบัญชีหนี้สิน <span class="acct">27123 ภ.ง.ด.3</span> และ <span class="acct">27124 ภ.ง.ด.53</span> นำส่งด้วยเอกสารชำระหนี้</p></div>
+  <div class="feat"><b>AutoKey — สแกนบิล</b><p>ถ่ายรูปหรืออัปโหลดใบเสร็จ ระบบอ่านข้อมูลเป็นค่าใช้จ่ายพร้อมแนบรูป ถ้าเป็นธุรกิจจด VAT จะมีช่องให้ใช้เป็นข้อมูลใบกำกับภาษีซื้อ เลือกได้ว่าเข้า ภ.พ.30 หรือ ภ.พ.36</p></div>
+  <div class="feat"><b>นำเข้าค่าใช้จ่าย</b><p>อัปโหลดไฟล์ตามแม่แบบ 4 ขั้น ผู้ขายต้องมีในระบบก่อน ระบบไม่สร้างให้ ลงบัญชีตามผังที่ระบุในไฟล์ วันที่ใช้ ค.ศ. หรือ พ.ศ. ก็ได้แต่ต้องเหมือนกันทั้งไฟล์</p></div>
+</section>
+
+<!-- 09 ------------------------------------------------------------------ -->
+<section id="tax">
+  <h2><span class="n">09</span>ภาษี</h2>
+  <p class="sub">ส่วนที่คนทำบัญชีโรงงานต้องเข้าใจมากที่สุด</p>
+
+  <h3>ภาษีซื้อ — ใบไหนใช้สิทธิ์ได้</h3>
+  <p>เมนูจัดการเอกสารภาษีซื้อช่วยตอบสามคำถาม: <b>ได้ใบกำกับภาษีมาครบหรือยัง · ใบไหนใช้สิทธิ์ได้ · ใบไหนยื่นไปแล้ว</b></p>
+  <p>เอกสารที่เข้ามาในเมนูนี้ได้มีสองชนิดคือ <b>ใบรับสินค้า</b> และ <b>ค่าใช้จ่าย</b> ที่อยู่สถานะ "อนุมัติ" หรือ "ชำระเงินแล้ว" แต่ละใบมีสถานะภาษีแยกอีกชั้น:</p>
+  <div class="tbl"><table>
+    <thead><tr><th>สถานะภาษีซื้อ</th><th>ความหมาย</th></tr></thead>
+    <tbody>
+      <tr><td><b>รอใบกำกับภาษี</b></td><td>จ่ายหรืออนุมัติแล้ว แต่ผู้ขายยังไม่ส่งใบกำกับมา <b>ยังใช้สิทธิ์ไม่ได้</b></td></tr>
+      <tr><td><b>รับใบกำกับภาษี</b></td><td>กรอกเลขที่ วันที่ใบกำกับ แนบไฟล์ → ใช้สิทธิ์ใน ภ.พ.30 ได้</td></tr>
+      <tr><td><b>ไม่ใช้สิทธิ์ขอคืน</b></td><td>ใบที่ใช้สิทธิ์ไม่ได้ เช่น ภาษีซื้อต้องห้าม</td></tr>
+    </tbody>
+  </table></div>
+  <p>เปลี่ยนสถานะได้ทีละใบที่ท้ายเอกสาร หรือ <b>เป็นชุดครั้งละ 20 ใบ</b> ในหน้าจัดการภาษีซื้อ ถ้ากรอกข้อมูลใบกำกับไว้ที่ท้ายเอกสารเลย สถานะเอกสารจะเป็น "อนุมัติ" ให้อัตโนมัติ</p>
+
+  <h3>ภ.พ.30 — ยื่นภาษีมูลค่าเพิ่มรายเดือน</h3>
+  <p>หน้า "เตรียมแบบยื่นภาษีรายเดือน" ดึงภาษีขายของเดือนมาให้ แล้วให้ <b>ติ๊กเลือกภาษีซื้อ</b> ที่จะใช้สิทธิ์เดือนนี้ จากใบที่อยู่สถานะ "รับใบกำกับภาษี" แล้วเท่านั้น กด "ชำระภาษี" เลือกวิธีจ่าย แล้ว "รับใบเสร็จสรรพากร" เพื่อกรอกเลขใบเสร็จที่ได้จากกรม ประวัติภาษีของแต่ละใบดูได้ที่ไอคอนประวัติ › ข้อมูลภาษี</p>
+  <p>รายงานภาษีขายและภาษีซื้อออกตามรูปแบบที่สรรพากรกำหนด</p>
+
+  <h3>ภ.พ.36 — VAT จากการจ้างต่างประเทศ</h3>
+  <p>จ่ายค่าบริการให้ผู้ให้บริการต่างประเทศ เช่น ค่าโฆษณา Facebook หรือค่าซอฟต์แวร์ ผู้จ่ายต้องนำส่ง VAT 7% แทน แล้วนำไปขอคืนเป็นภาษีซื้อเดือนถัดไปได้</p>
+  <ol>
+    <li>บันทึกค่าใช้จ่ายด้วย <b>VAT 0%</b> แล้วเปลี่ยนเป็น "อนุมัติ"</li>
+    <li>กรอกข้อมูลใบกำกับ เลือกแบบฟอร์มภาษีเป็น ภ.พ.36</li>
+    <li>ที่หน้าเตรียมแบบยื่น กด "ชำระภาษี"</li>
+    <li>รับใบเสร็จสรรพากร แล้วใบนั้นจะไปโผล่เป็นภาษีซื้อให้เลือกใน ภ.พ.30</li>
+  </ol>
+  <p>ถ้าจ่ายเป็นเงินต่างประเทศ ระบบแปลงเป็นบาท ถ้าวันจ่ายเงินกับวันเอกสารต่างกัน แก้จำนวนเงินให้ตรงกับที่จ่ายจริงได้</p>
+
+  <h3>ภาษีหัก ณ ที่จ่าย</h3>
+  <p>เปิดฟังก์ชันหัก ณ ที่จ่ายที่ท้ายเอกสารค่าใช้จ่าย เลือกอัตราตามประเภทเงินได้:</p>
+  <div class="tbl"><table>
+    <thead><tr><th class="num">อัตรา</th><th>ใช้กับ</th></tr></thead>
+    <tbody>
+      <tr><td class="num"><b>1%</b></td><td>ค่าขนส่ง</td></tr>
+      <tr><td class="num"><b>2%</b></td><td>ค่าโฆษณา</td></tr>
+      <tr><td class="num"><b>3%</b></td><td>ค่าจ้างทำของ รับเหมา บริการทั่วไป</td></tr>
+      <tr><td class="num"><b>5%</b></td><td>ค่าเช่าอสังหาริมทรัพย์</td></tr>
+    </tbody>
+  </table></div>
+  <p>ระบบออกหนังสือรับรอง 50 ทวิ ให้อัตโนมัติ เลือก ภ.ง.ด.3 หรือ 53 จากประเภทผู้รับเงิน (บุคคลธรรมดา/นิติบุคคล) และ <b>ดาวน์โหลดไฟล์ .txt เพื่อยื่นออนไลน์</b> ได้ ซึ่งเป็นหัวข้อยอดนิยมอันดับต้นของศูนย์ช่วยเหลือ</p>
+  <p class="why">เงินที่หักไว้คือเงินของสรรพากร ไม่ใช่ของบริษัท ระบบจึงพักไว้ในบัญชีหนี้สินจนกว่าจะนำส่ง และถ้ายื่นช้าจะมีเงินเพิ่ม</p>
+</section>
+
+<!-- 10 ------------------------------------------------------------------ -->
+<section id="stock">
+  <h2><span class="n">10</span>สต็อกและคลังสินค้า</h2>
+  <p class="sub">เรื่องที่สำคัญกับโรงงานมากกว่าร้านค้าทั่วไป</p>
+
+  <div class="feat"><b>ประเภทสินค้า</b><p>มีสามแบบ: <b>สินค้านับสต็อก</b> · <b>สินค้าไม่นับสต็อก</b> · <b>บริการ</b> สินค้าคงเหลือตามมาตรฐานบัญชีฉบับที่ 2 รวมทั้งของที่ถือไว้ขาย ของระหว่างผลิต และวัตถุดิบ</p></div>
+  <div class="feat"><b>หลายหน่วยนับ</b><p>กำหนดหน่วยหลักที่ใช้ติดตามสต็อก แล้วเพิ่มหน่วยซื้อขายอื่นพร้อมอัตราแปลง เช่น หน่วยหลัก = ถุง · ขายเป็นแพ็ค (6 ถุง) · ซื้อเป็นลัง ลดจำนวนรายการสินค้าที่ต้องดูแล</p></div>
+  <div class="feat"><b>หลายคลัง</b>
+    <p>สร้างได้สูงสุด 50 คลัง ถ้าใช้คลังเดียว ระบบสร้าง "คลังสินค้า" ให้เอง ตั้งคลังหลักเป็นค่าเริ่มต้นได้</p>
+    <p><b>ทุกเอกสารที่มีผลต่อสต็อกต้องระบุคลัง</b> ถ้ามีหลายคลัง ระบบจะไม่เลือกให้ เพื่อกันเลือกผิด</p>
+  </div>
+  <div class="feat"><b>ใบโอนสินค้า</b><p>ย้ายของข้ามคลัง หลายรายการในใบเดียว สถานะ รอดำเนินการ → <b>รับสินค้าแล้ว</b> ตัดสต็อกคลังต้นทางและเพิ่มคลังปลายทางตอนสถานะนี้</p></div>
+  <div class="feat"><b>ปรับยอดคงคลัง</b><p>ที่หน้าสินค้า › ปรับยอดคงคลัง เลือกคลัง ปรับเพิ่มหรือลด ระบุสาเหตุและวันที่ ใช้ตอนนับสต็อกแล้วไม่ตรง หรือคืนของที่ระบบไม่ได้ตัดให้</p></div>
+  <div class="feat"><b>เอกสารที่ขยับสต็อก</b><p>ยอดตั้งต้น · ใบกำกับภาษี (INV) · ขายเงินสด (CA) · ใบลดหนี้ (CN) · ใบเพิ่มหนี้ (DN) · ใบรับสินค้า (RI) · ใบปรับยอด (Adj) · ใบโอน (TF)</p></div>
+  <div class="feat"><b>แจ้งเตือนสินค้าใกล้หมด</b><p>ตั้งจำนวนขั้นต่ำครั้งเดียวใช้กับทุกสินค้าทุกคลัง หรือแยกตามคลัง ดูรายการใกล้หมดแยกตามคลังแล้วดาวน์โหลด CSV ให้ฝ่ายจัดซื้อได้</p></div>
+  <div class="feat"><b>ความเคลื่อนไหวสินค้า</b><p>ดาวน์โหลด Excel ทีละ 20 รายการ เฉพาะสินค้านับสต็อก</p></div>
+  <div class="note">
+    <b>สิ่งที่ FlowAccount ไม่มี และโรงงานต้องการ</b>
+    <p>ในคู่มือทั้ง 141 เรื่อง <b>ไม่มีเอกสารฝ่ายผลิต</b> เลย ไม่มีใบเบิกวัตถุดิบเข้าผลิต ไม่มีใบรับสินค้าสำเร็จรูป ไม่มีบันทึกของเสีย และไม่มีสูตรการผลิต (BOM) โรงงานที่ใช้ FlowAccount ต้องใช้ "ปรับยอดคงคลัง" แทน ซึ่งแอปของเรามีเอกสารสามชนิดนี้แล้ว</p>
+  </div>
+</section>
+
+<!-- 11 ------------------------------------------------------------------ -->
+<section id="asset">
+  <h2><span class="n">11</span>สินทรัพย์และค่าเสื่อมราคา</h2>
+  <p>เครื่องจักร คอมพิวเตอร์ รถ ไม่ใช่ค่าใช้จ่ายทั้งก้อน ต้องทยอยเป็นค่าใช้จ่ายตามอายุใช้งาน ตัวอย่างในคู่มือ: คอมพิวเตอร์ 30,000 บาท (ไม่รวม VAT) อายุ 3 ปี = ค่าเสื่อม 10,000 บาทต่อปี</p>
+  <ul>
+    <li><b>ทะเบียนสินทรัพย์</b> — รหัส ชื่อ ราคาซื้อ วันเริ่มใช้งาน ที่ตั้ง ผู้ใช้งาน เลขซีเรียล ข้อมูลประกัน</li>
+    <li><b>หมวดหมู่สินทรัพย์</b> — กำหนดอายุและวิธีคิดค่าเสื่อมเป็นค่าเริ่มต้นของแต่ละหมวด</li>
+    <li><b>สองทางเข้า</b> — สินทรัพย์ยกมาจากก่อนใช้ระบบ หรือ <b>ซื้อใหม่ผ่านเอกสารค่าใช้จ่าย</b> แล้วแปลงเป็นสินทรัพย์</li>
+    <li>ติ๊ก "คิดค่าเสื่อมราคาสินทรัพย์นี้" แล้วระบบคำนวณและบันทึกค่าเสื่อมให้</li>
+  </ul>
+</section>
+
+<!-- 12 ------------------------------------------------------------------ -->
+<section id="books">
+  <h2><span class="n">12</span>สมุดบัญชีและรายงาน</h2>
+  <p class="sub">ทุกเอกสารในบทก่อนหน้า ลงมาที่นี่เองโดยไม่ต้องคีย์ซ้ำ</p>
+  <div class="tbl"><table>
+    <thead><tr><th>สมุดรายวัน</th><th>รับรายการจาก</th></tr></thead>
+    <tbody>
+      <tr><td><b>ขาย</b></td><td>ใบกำกับภาษี ใบแจ้งหนี้ ใบส่งสินค้า — <b>เฉพาะขายเชื่อ</b> บันทึกรายได้และลูกหนี้</td></tr>
+      <tr><td><b>ซื้อ</b></td><td>ใบรับสินค้า ค่าใช้จ่ายที่ยังไม่จ่าย บันทึกเจ้าหนี้</td></tr>
+      <tr><td><b>รับ</b></td><td>การกดเก็บเงิน ขายเงินสด ใบเสร็จ ระหว่างยังไม่ได้เงินพักไว้ที่บัญชี "ใบเสร็จรอเรียกเก็บ"</td></tr>
+      <tr><td><b>จ่าย</b></td><td>การกดชำระเงินทุกชนิด</td></tr>
+      <tr><td><b>ทั่วไป</b></td><td>รายการที่ไม่มีเอกสาร เช่น ค่าเสื่อม รายการปรับปรุง</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>บันทึกสมุดรายวันเองได้</b> ในทุกเล่ม ใส่รหัสบัญชี เดบิต เครดิต พิมพ์ใบปะหน้าหรือดาวน์โหลด Excel แก้ได้โดยรีเซ็ต แต่ <b>ลบไม่ได้</b></li>
+    <li><b>งบทดลอง</b> — ยอดคงเหลือทุกบัญชีจากแยกประเภท ใช้จับเงินขาด สินค้าหาย ค่าใช้จ่ายลงไม่ครบก่อนปิดบัญชี <b>คลิกจากยอดเข้าไปดูเอกสารต้นทางได้</b></li>
+    <li><b>บัญชีแยกประเภท งบดุล งบกำไรขาดทุน</b> พิมพ์ PDF หรือดาวน์โหลด Excel</li>
+    <li><b>กำไรขาดทุนตามโปรเจกต์</b> — สร้างโปรเจกต์ ผูกกับเอกสาร แล้วดูกำไรแยกรายโปรเจกต์ ลบโปรเจกต์ที่ยังมีเอกสารอยู่ไม่ได้</li>
+    <li><b>แดชบอร์ด</b> — รายได้รวม ยอดเก็บได้เทียบยอดที่ควรได้ (แท่งฟ้าเทียบเทา) ค่าใช้จ่าย ยอดค้างจ่าย และกราฟเส้นแนวโน้มรายได้เทียบค่าใช้จ่าย</li>
+  </ul>
+</section>
+
+<!-- 13 ------------------------------------------------------------------ -->
+<section id="close">
+  <h2><span class="n">13</span>ปิดงบการเงิน</h2>
+  <ul>
+    <li><b>นำเข้า Bank Statement</b> แล้ว <b>กระทบยอดธนาคาร</b> จับคู่รายการในธนาคารกับการรับจ่ายในระบบ มีแบบอัตโนมัติด้วย</li>
+    <li>แก้การกระทบยอดที่จับคู่ผิดได้</li>
+    <li>ปิดงวดตามขั้นตอนสามตอนในคู่มือ แล้ว <b>ล็อกงวดบัญชี</b> กันแก้ย้อนหลัง</li>
+  </ul>
+</section>
+
+<!-- 14 ------------------------------------------------------------------ -->
+<section id="boq">
+  <h2><span class="n">14</span>BOQ — ถ้าโรงงานรับงานเป็นโปรเจกต์</h2>
+  <p>ใบแจ้งปริมาณงานและราคา ออกแบบมาสำหรับงานรับเหมา แต่โรงงานรับทำแม่พิมพ์หรือจิ๊กตามสั่งใช้ได้ตรง</p>
+  <ul>
+    <li><b>แยกค่าวัสดุกับค่าแรง</b> ในแต่ละรายการ</li>
+    <li>รายการ <b>สี่ระดับ</b>: หัวข้อหลัก › หัวข้อ › กลุ่ม (รวมยอดได้) › รายการ</li>
+    <li>ข้อมูลโครงการ ลูกค้า วันเริ่ม–สิ้นสุด พนักงานขาย ฟิลด์กำหนดเองได้ 5 ฟิลด์</li>
+    <li>สถานะ: แบบร่าง → ส่งแล้ว → อนุมัติแล้ว → เสร็จสิ้น (มี ปฏิเสธ / แก้ไขแล้ว / ยกเลิก) <b>อนุมัติหรือยกเลิกแล้วจะล็อกเป็นอ่านอย่างเดียว</b></li>
+    <li><b>แบ่งงวดชำระ</b> แล้วออกใบวางบิล ใบแจ้งหนี้ ใบเสร็จแต่ละงวดเข้า FlowAccount</li>
+  </ul>
+</section>
+
+<!-- 15 ------------------------------------------------------------------ -->
+<section id="import">
+  <h2><span class="n">15</span>นำเข้าข้อมูล</h2>
+  <p>ทุกตัวนำเข้าใช้ขั้นตอนแบบเดียวกัน: ดาวน์โหลดแม่แบบ › กรอก › อัปโหลด › จับคู่คอลัมน์ › ตรวจและแก้ › นำเข้า</p>
+  <div class="tbl"><table>
+    <thead><tr><th>นำเข้า</th><th>ข้อควรรู้</th></tr></thead>
+    <tbody>
+      <tr><td><b>ผู้ติดต่อ</b></td><td>จำเป็น 3 ช่อง เลือกได้ว่าจะทำอย่างไรกับรายชื่อซ้ำ หรือใช้ Google Sheets Add-on</td></tr>
+      <tr><td><b>สินค้า</b></td><td>แม่แบบพื้นฐานสำหรับบริการ/ไม่นับสต็อก · แม่แบบขั้นสูงสำหรับนับสต็อก หลายหน่วย มียอดตั้งต้น <b>เพิ่มได้อย่างเดียว อัปเดตของเดิมไม่ได้</b></td></tr>
+      <tr><td><b>ยอดขาย</b></td><td>สร้างขายเงินสดเป็นชุด ตัดสต็อก ไม่เกิน 5 MB</td></tr>
+      <tr><td><b>ค่าใช้จ่าย</b></td><td>ผู้ขายต้องมีอยู่แล้ว ออก 50 ทวิ ทั้งไฟล์ได้</td></tr>
+      <tr><td><b>สมุดรายวัน</b></td><td>หนึ่งไฟล์ต่อหนึ่งเล่ม เลือกให้เข้าเป็นรอดำเนินการหรืออนุมัติแล้ว</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 16 ------------------------------------------------------------------ -->
+<section id="compare">
+  <h2><span class="n">16</span>เทียบกับแอปทะเบียนเอกสารบัญชีโรงงานของเรา</h2>
+  <p class="sub">มีแล้ว · มีบางส่วน · ยังไม่มี</p>
+  <div class="tbl"><table>
+    <thead><tr><th>ฟังก์ชันใน FlowAccount</th><th>แอปของเรา</th><th>หมายเหตุ</th></tr></thead>
+    <tbody>
+      <tr><td>สายเอกสาร สร้างต่อจากใบเดิม</td><td><span class="chip have">มีแล้ว</span></td><td>ปุ่ม "สร้างเอกสารต่อเนื่อง" คัดลอกรายการและผูกเลขอ้างอิง</td></tr>
+      <tr><td>ใบเสนอราคา ใบส่งของ/ใบกำกับ ใบวางบิล ใบเสร็จ ขายเงินสด ใบลดหนี้</td><td><span class="chip have">มีแล้ว</span></td><td></td></tr>
+      <tr><td>ใบสั่งซื้อ ใบรับสินค้า ค่าใช้จ่าย สินทรัพย์ ใบสำคัญจ่าย</td><td><span class="chip have">มีแล้ว</span></td><td></td></tr>
+      <tr><td>เอกสารฝ่ายผลิต: เบิกวัตถุดิบ รับสินค้าสำเร็จรูป ของเสีย</td><td><span class="chip have">มีแล้ว</span></td><td>FlowAccount <b>ไม่มี</b> — จุดแข็งของเรา</td></tr>
+      <tr><td>VAT รวมใน/แยกนอก 7% 0% ยกเว้น</td><td><span class="chip have">มีแล้ว</span></td><td>เลือกต่อบรรทัดได้</td></tr>
+      <tr><td>หัก ณ ที่จ่าย ภ.ง.ด.3/53 และ 50 ทวิ</td><td><span class="chip have">มีแล้ว</span></td><td>คิดจากฐานก่อน VAT</td></tr>
+      <tr><td>ภาษีซื้อ: รอใบกำกับ / รับแล้ว / ไม่ใช้สิทธิ์</td><td><span class="chip have">มีแล้ว</span></td><td>พร้อมเส้นตาย 6 เดือน</td></tr>
+      <tr><td>เตรียมแบบ ภ.พ.30 เลือกภาษีซื้อ บันทึกการยื่น</td><td><span class="chip have">มีแล้ว</span></td><td>กันใช้สิทธิ์ซ้ำข้ามงวด</td></tr>
+      <tr><td>ศูนย์ต้นทุน/โปรเจกต์ และกำไรรายโปรเจกต์</td><td><span class="chip have">มีแล้ว</span></td><td>เรียกว่าศูนย์ต้นทุน</td></tr>
+      <tr><td>สมุดรายวัน 5 เล่ม ลูกหนี้/เจ้าหนี้ตามอายุหนี้</td><td><span class="chip have">มีแล้ว</span></td><td></td></tr>
+      <tr><td>สถานะเอกสาร</td><td><span class="chip part">บางส่วน</span></td><td>เรามีสถานะชุดเดียวใช้ทุกชนิด FlowAccount แยกชุดสถานะตามชนิดเอกสาร</td></tr>
+      <tr><td>รับชำระเป็นขั้นแยก ระบุช่องทาง</td><td><span class="chip part">บางส่วน</span></td><td>มีช่องทางเดียวต่อเอกสาร ยังไม่มี <b>หลายช่องทาง</b> และ <b>เงินขาด/เงินเกิน</b></td></tr>
+      <tr><td>ใบวางบิลรวม / ใบเสร็จรวม หลายใบกำกับ</td><td><span class="chip miss">ยังไม่มี</span></td><td>สร้างต่อได้ทีละใบเท่านั้น</td></tr>
+      <tr><td>แบ่งงวดรับเงิน/แบ่งรับของ</td><td><span class="chip miss">ยังไม่มี</span></td><td>สำคัญกับงานแม่พิมพ์ที่เก็บเงินเป็นงวด</td></tr>
+      <tr><td>มัดจำรับ หักมัดจำ</td><td><span class="chip miss">ยังไม่มี</span></td><td></td></tr>
+      <tr><td>ใบเพิ่มหนี้</td><td><span class="chip miss">ยังไม่มี</span></td><td>มีแต่ใบลดหนี้</td></tr>
+      <tr><td>ปรับลดท้ายเอกสาร: เงินประกันผลงาน ปัดเศษ</td><td><span class="chip miss">ยังไม่มี</span></td><td></td></tr>
+      <tr><td>ใบเตรียมจ่ายรวมหลายใบ/หลายผู้ขาย</td><td><span class="chip miss">ยังไม่มี</span></td><td>ใบสำคัญจ่ายผูกได้ทีละเอกสาร</td></tr>
+      <tr><td>ล็อกงวดบัญชี</td><td><span class="chip miss">ยังไม่มี</span></td><td>ยังแก้เอกสารที่ยื่นภาษีไปแล้วได้</td></tr>
+      <tr><td>กฎลบใบกำกับจากเลขล่าสุดก่อน</td><td><span class="chip miss">ยังไม่มี</span></td><td>ลบหรือยกเลิกเลขกลางได้</td></tr>
+      <tr><td>หลายคลัง ใบโอนคลัง ปรับยอด แจ้งเตือนใกล้หมด</td><td><span class="chip miss">ยังไม่มี</span></td><td>เรามีคลังเดียว เห็นยอดติดลบได้</td></tr>
+      <tr><td>หลายหน่วยนับ</td><td><span class="chip miss">ยังไม่มี</span></td><td></td></tr>
+      <tr><td>ทะเบียนสินทรัพย์และค่าเสื่อมราคา</td><td><span class="chip miss">ยังไม่มี</span></td><td>บันทึกการซื้อได้ แต่ไม่คิดค่าเสื่อม</td></tr>
+      <tr><td>ภ.พ.36</td><td><span class="chip miss">ยังไม่มี</span></td><td></td></tr>
+      <tr><td>งบทดลอง งบดุล งบกำไรขาดทุน ผังบัญชี</td><td><span class="chip miss">ยังไม่มี</span></td><td>แอปเราเป็นทะเบียนเอกสาร ยังไม่ลงบัญชีคู่</td></tr>
+      <tr><td>ไฟล์ .txt ยื่น ภ.ง.ด.3/53 ออนไลน์</td><td><span class="chip part">บางส่วน</span></td><td>ส่งออก CSV ได้ ยังไม่ใช่รูปแบบที่ RD Prep รับตรง</td></tr>
+      <tr><td>นำเข้าผู้ติดต่อ สินค้า ค่าใช้จ่ายจาก Excel</td><td><span class="chip miss">ยังไม่มี</span></td><td>มีแค่สำรอง/กู้คืน JSON</td></tr>
+      <tr><td>ใบส่งของแบบไม่แสดงราคา</td><td><span class="chip miss">ยังไม่มี</span></td><td>พิมพ์ได้แต่แบบมีราคา</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note">
+    <b>ข้อแตกต่างหนึ่งที่ตั้งใจ</b>
+    <p>เลขเอกสารของเราใช้ปี <b>พ.ศ.</b> (เช่น IV6912-0041) ส่วน FlowAccount ใช้ ค.ศ. เท่านั้น และของเราใช้รูปแบบปี-เดือน ซึ่งคู่มือบอกว่าเป็นรูปแบบเดียวที่ออกเอกสารย้อนหลังได้</p>
+  </div>
+</section>
+
+<!-- 17 ------------------------------------------------------------------ -->
+<section id="next">
+  <h2><span class="n">17</span>ควรเติมอะไรก่อน</h2>
+  <p class="sub">เรียงตามว่าโรงงานจะเจอปัญหาจากเรื่องไหนก่อน</p>
+  <ol class="priority">
+    <li><b>ล็อกงวดบัญชี และกฎลบใบกำกับ</b><span>ป้องกันการแก้เอกสารที่ยื่น ภ.พ.30 ไปแล้ว และกันเลขใบกำกับขาดช่วง ทำง่ายที่สุด และเป็นเรื่องที่สรรพากรตรวจ</span></li>
+    <li><b>ใบวางบิลรวม ใบเสร็จรวม และรับหลายช่องทาง</b><span>ลูกค้าโรงงานส่วนใหญ่วางบิลเดือนละครั้ง รวมหลายใบส่งของ จ่ายเป็นเช็คหรือโอนบางส่วน</span></li>
+    <li><b>แบ่งงวดและมัดจำ</b><span>งานแม่พิมพ์และจิ๊กเก็บมัดจำก่อน แล้วเก็บส่วนที่เหลือเป็นงวด ตอนนี้ต้องออกใบแยกเอง</span></li>
+    <li><b>หลายคลังและแจ้งเตือนใกล้หมด</b><span>แยกคลังวัตถุดิบ คลังระหว่างผลิต และคลังสินค้าสำเร็จรูป จะทำให้เอกสารฝ่ายผลิตที่เรามีอยู่แล้วมีความหมายเต็มที่</span></li>
+    <li><b>ใบเตรียมจ่ายรวม และไฟล์ยื่น ภ.ง.ด. ออนไลน์</b><span>จ่ายผู้ขายหลายรายรอบเดียว ส่งให้ผู้บริหารอนุมัติก่อน</span></li>
+    <li><b>ทะเบียนสินทรัพย์และค่าเสื่อม</b><span>โรงงานมีเครื่องจักรมาก ค่าเสื่อมเป็นต้นทุนก้อนใหญ่</span></li>
+    <li><b>ผังบัญชีและงบการเงิน</b><span>งานใหญ่ที่สุด เปลี่ยนแอปจากทะเบียนเอกสารเป็นระบบบัญชีคู่ ควรตัดสินใจก่อนว่าจะใช้แอปนี้แทนโปรแกรมบัญชี หรือใช้คู่กับสำนักงานบัญชีภายนอก</span></li>
+  </ol>
+</section>
+
+<footer>
+  ที่มา: ศูนย์ช่วยเหลือ FlowAccount (flowaccount.com/help-center) 141 บทความจาก 15 หมวด และคำบรรยายภาษาไทยของคลิป _hJpy2nd9dU และ apQzP2I8WRM · เนื้อหาสรุปและเรียบเรียงใหม่ ไม่ใช่เอกสารทางการของ FlowAccount · ยังไม่ได้เห็นภาพหน้าจอในคลิป
+</footer>
+
+</main>
+</div>
+</body>
+</html>

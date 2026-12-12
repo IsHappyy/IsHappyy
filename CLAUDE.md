@@ -72,6 +72,8 @@ store.js → calc.js → ui.js → documents.js → masters.js → tax.js → re
 - **`documents.js` / `masters.js` / `tax.js` / `reports.js`** — หนึ่งไฟล์ต่อกลุ่มหน้าจอ
   แต่ละไฟล์เปิดเมธอด `render…(host, refresh)` ให้ `app.js` เรียก
 - **`app.js`** — รายการเมนู (`VIEWS`), หน้าภาพรวม, router ตาม `location.hash`
+- **`docs/flowaccount-study.html`** — บทเรียนฟังก์ชัน FlowAccount ที่ใช้เป็นแบบอ้างอิงของแอปนี้
+  มีตารางเทียบว่าแอปขาดอะไร และลำดับความสำคัญของสิ่งที่ควรเพิ่ม — อ่านก่อนเพิ่มฟีเจอร์ใหม่
 
 ### ข้อตกลงที่ต่างจากค่าปริยายของ framework
 
