@@ -1,15 +1,94 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+คำแนะนำสำหรับ Claude Code (claude.ai/code) เมื่อทำงานกับ repo นี้
 
-## Repository Status
+## ภาพรวม
 
-This repository is currently empty — no source files, build system, or configuration exist yet. This CLAUDE.md should be updated once the project is bootstrapped with actual code.
+Repo นี้เก็บโปรแกรมใช้งานภายในโรงงานสองตัว ที่แยกกันเด็ดขาด ไม่แชร์โค้ดหรือข้อมูลกัน
 
-## Getting Started
+| โฟลเดอร์ | คืออะไร | รันอย่างไร |
+|---|---|---|
+| ราก repo (`server.mjs`, `public/`, `data/`, `jigs/` …) | **บอร์ดงาน Jig/Fixture** — เซิร์ฟเวอร์ Node ในวงแลนโรงงาน | `node server.mjs` |
+| `accounting/` | **ทะเบียนเอกสารบัญชีโรงงาน** — หน้าเว็บล้วน ไม่มีเซิร์ฟเวอร์ | เปิด `accounting/index.html` ในเบราว์เซอร์ |
 
-When the project is set up, update this file with:
+ไม่มี `package.json` ทั้ง repo — ไม่มี npm install ไม่มี build step ไม่มีชุดทดสอบอัตโนมัติ
 
-- **Build/lint/test commands** — how to install dependencies, build, run the linter, and execute the test suite (including how to run a single test file or test case).
-- **Architecture overview** — the high-level structure of the codebase (e.g. monorepo layout, service boundaries, data flow, key abstractions) that isn't obvious from reading individual files.
-- **Key conventions** — non-obvious decisions about code style, naming, or patterns enforced in this project that differ from framework defaults.
+## 1. บอร์ดงาน Jig (ราก repo)
+
+เซิร์ฟเวอร์ไฟล์เดียว `server.mjs` ใช้เฉพาะของที่มากับ Node 24 (`node:http`, `node:sqlite`,
+`node:crypto`) จึงรันได้โดยไม่ต้องติดตั้ง dependency
+
+```bash
+node server.mjs                 # เปิดเซิร์ฟเวอร์ พอร์ต 8080 (หรือตาม $PORT)
+node server.mjs import <โฟลเดอร์> # นำเข้าเอกสารจาก jigs/ parts/ orders/ logs/
+node server.mjs user <ชื่อ> <role> [ชื่อแสดง]  # สร้าง/รีเซ็ตผู้ใช้ รหัสใหม่เขียนลง data/
+node server.mjs backup          # สำรองฐานข้อมูลทันที
+```
+
+- **ข้อมูล**: SQLite ที่ `data/jigboard.db` (WAL) ตาราง `docs` เก็บเอกสารเป็น JSON
+  ต่อ `(col, id)` พร้อมเลข `version`; ทุกการเขียนถูกบันทึกประวัติไว้ตรวจย้อนหลังได้
+- **คอลเลกชัน**: `jigs` `parts` `orders` `logs` — ไฟล์ JSON ต้นฉบับอยู่ในโฟลเดอร์ชื่อเดียวกัน
+  ที่รากและนำเข้าได้ด้วยคำสั่ง `import`
+- **สิทธิ์**: `viewer` < `contributor` < `editor` < `admin` (เรียงลำดับใน `ROLES`)
+- **หน้าเว็บ**: `public/index.html` (ไฟล์เดียวขนาดใหญ่) + `public/app.css`
+  + `public/vendor/` (ฟอนต์, pdf.js, xlsx) — โหลดแบบ classic script ไม่มี bundler
+- **สคริปต์ Windows**: `start-server.bat`, `backup-now.bat`, `ตั้งค่า-firewall.bat`,
+  `รีเซ็ตรหัส-admin.bat` — วิธีติดตั้งบน Windows อยู่ใน `README.md`
+- `data/` มีรหัสผ่าน admin และสำเนาสำรอง **ห้าม commit ไฟล์ใน `data/`**
+
+## 2. ทะเบียนเอกสารบัญชีโรงงาน (`accounting/`)
+
+แอปหน้าเดียวสำหรับออกและติดตามเอกสารบัญชี–ภาษีของโรงงาน (ใบเสนอราคา → ใบส่งของ/ใบกำกับภาษี
+→ ใบเสร็จ, ใบสั่งซื้อ → ใบรับสินค้า → ใบสำคัญจ่าย, ภ.พ.30, หัก ณ ที่จ่าย ภ.ง.ด.3/53, รายงาน)
+
+เปิดใช้งานได้ทันทีด้วยการดับเบิลคลิก `accounting/index.html` — ทำงานผ่าน `file://` ได้
+จึงใช้ **classic script เท่านั้น ห้ามใช้ ES module** (`import`/`export` จะพังบน `file://`)
+
+### ลำดับการโหลด (สำคัญ — แก้ `index.html` ต้องรักษาลำดับนี้)
+
+```
+store.js → calc.js → ui.js → documents.js → masters.js → tax.js → reports.js → app.js
+```
+
+แต่ละไฟล์ประกาศ global namespace ตัวเดียว: `Store` `Calc` `UI` `Documents` `Masters`
+`Tax` `Reports` `App` และอ้างถึงกันผ่าน global เหล่านั้น ไม่มี bundler ไม่มี transpiler
+โค้ดเป็น ES5-compatible (`var`, `function`) ทั้งหมด
+
+### สถาปัตยกรรม
+
+- **`store.js`** — schema + ข้อมูลตัวอย่าง + persistence
+  - `Store.DOC_TYPES` คือหัวใจของระบบ: เอกสาร 15 ชนิด แต่ละชนิดระบุ `prefix`, `group`
+    (sale/purchase/expense/production), `vat` (`output`/`output-neg`/`input`/`none`),
+    `stock` (−1/0/+1), `next[]` (เอกสารต่อเนื่องที่ออกต่อได้) และ `party`
+    **เพิ่มชนิดเอกสารใหม่ = เพิ่มรายการใน `DOC_TYPES` เท่านั้น** ส่วนอื่นอ่านค่าจากตารางนี้
+  - เก็บข้อมูลใน `localStorage` คีย์ **`fadr.v1`** (ธีมเก็บแยกที่ `fadr.theme`)
+    ถ้า localStorage ใช้ไม่ได้ จะ fallback เป็น in-memory โดยไม่ error
+- **`calc.js`** — ฟังก์ชันล้วน ไม่แตะ DOM: `totals()` (VAT รวมใน/แยกนอก), `whtAmount()`
+  (คิดจากฐานก่อน VAT เสมอ), `bahtText()`, วันที่ พ.ศ. (`thaiDate`), `claimDeadline()`
+  (สิทธิ์ภาษีซื้อ 6 เดือน), `nextDocNo()` (เลขที่รูปแบบ `XX` + ปีเดือน พ.ศ. + ลำดับ 4 หลัก)
+  ทุกกฎทางบัญชีอยู่ที่นี่ หน้าจออื่นห้ามคำนวณเอง
+- **`ui.js`** — primitive สร้าง DOM (`el`, `table`, `overlay`, `toast`, `exportPanel`,
+  กราฟ SVG) ไม่มี framework
+- **`documents.js` / `masters.js` / `tax.js` / `reports.js`** — หนึ่งไฟล์ต่อกลุ่มหน้าจอ
+  แต่ละไฟล์เปิดเมธอด `render…(host, refresh)` ให้ `app.js` เรียก
+- **`app.js`** — รายการเมนู (`VIEWS`), หน้าภาพรวม, router ตาม `location.hash`
+
+### ข้อตกลงที่ต่างจากค่าปริยายของ framework
+
+- ไม่ใช้ `alert`/`confirm`/`window.print`/การสั่งดาวน์โหลดจากสคริปต์ — หน้านี้ถูก publish
+  เป็น artifact ด้วย ซึ่ง sandbox ปิดสิ่งเหล่านี้ไว้ ให้ใช้ `UI.overlay`, `UI.confirmBox`
+  และ `UI.exportPanel` (กดคัดลอก CSV/JSON) แทน
+- ข้อความบน UI เป็นภาษาไทยทั้งหมด วันที่แสดงเป็น พ.ศ.
+- ธีมสว่าง/มืด: token ทั้งหมดประกาศใน `:root` ของ `css/app.css` แล้ว override ใน
+  `@media (prefers-color-scheme: dark)` และ `:root[data-theme="dark"]`
+- สต็อกไม่เก็บเป็นยอดคงเหลือ แต่คำนวณใหม่ทุกครั้งจาก `openingQty` + ผลของเอกสารทุกใบ
+  (`Documents.applyStock()`)
+
+### ตรวจงานก่อนส่ง
+
+```bash
+for f in accounting/js/*.js; do node --check "$f"; done
+```
+
+ไม่มีชุดทดสอบในโปรเจกต์ — ถ้าแก้ `calc.js` ให้เขียนสคริปต์ assert ชั่วคราวใน scratchpad
+แล้วรันด้วย `node` ก่อน
