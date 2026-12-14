@@ -695,7 +695,13 @@
     drawPreview();
   }
 
+  function editType(type) {
+    if (S.DOC_TYPES[type]) settingsType = type;
+    global.App.go('doc-settings');
+  }
+
   global.Paper = {
+    editType: editType,
     template: template,
     sheet: sheet,
     openPreview: openPreview,

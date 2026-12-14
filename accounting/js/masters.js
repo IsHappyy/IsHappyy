@@ -469,22 +469,118 @@
       ])
     ]));
 
-    host.appendChild(U.card('ประเภทเอกสารในระบบ', el('div', { class: 'table-wrap' }, U.table([
-      { head: 'กลุ่ม', value: function (r) { return S.DOC_GROUPS[S.DOC_TYPES[r].group].name; } },
-      { head: 'เอกสาร', value: function (r) { return S.DOC_TYPES[r].name; } },
-      { head: 'คำนำหน้าเลขที่', value: function (r) { return C.docNoFormat(r).prefix; } },
-      { head: 'ผลต่อรายงานภาษี', value: function (r) {
-        var v = S.DOC_TYPES[r].vat;
-        return v === 'output' ? 'ภาษีขาย' : v === 'output-neg' ? 'ภาษีขาย (ลดหนี้)' : v === 'input' ? 'ภาษีซื้อ' : 'ไม่กระทบภาษี';
-      } },
-      { head: 'ผลต่อสต๊อก', value: function (r) {
-        var s = S.DOC_TYPES[r].stock;
-        return s > 0 ? 'เพิ่มสต๊อก' : s < 0 ? 'ตัดสต๊อก' : '—';
-      } },
-      { head: 'สร้างต่อเป็น', value: function (r) {
-        return S.nextFor(r).map(function (n) { return S.DOC_TYPES[n].name; }).join(', ') || '—';
-      } }
-    ], Object.keys(S.DOC_TYPES), {}))));
+    host.appendChild(docTypesCard(refresh));
+  }
+
+  /* ------------------------------------------------------- document types */
+  /* What the person may change per type: on/off, the on-screen name, the
+     number prefix and which documents follow on. The VAT and stock effects
+     are accounting rules, so they are shown but not editable. */
+  function docTypesCard(refresh) {
+    var settings = S.get().settings;
+    function setting(tp) {
+      if (!settings.docTypes) settings.docTypes = {};
+      if (!settings.docTypes[tp]) settings.docTypes[tp] = {};
+      return settings.docTypes[tp];
+    }
+    function vatText(v) { return v === 'output' ? 'ภาษีขาย' : v === 'output-neg' ? 'ภาษีขาย (ลดหนี้)' : v === 'input' ? 'ภาษีซื้อ' : 'ไม่กระทบภาษี'; }
+    function stockText(n) { return n > 0 ? 'เพิ่มสต๊อก' : n < 0 ? 'ตัดสต๊อก' : '—'; }
+
+    var rows = Object.keys(S.DOC_GROUPS).map(function (g) {
+      return S.DOC_GROUPS[g].types.map(function (tp) {
+        var def = S.DOC_TYPES[tp];
+        var on = el('input', { type: 'checkbox', checked: S.typeEnabled(tp), 'aria-label': 'ใช้งาน ' + def.name });
+        on.addEventListener('change', function () {
+          setting(tp).hidden = !on.checked;
+          tr.classList.toggle('row-off', !on.checked);
+          S.save();
+        });
+        var name = el('input', { type: 'text', value: def.name, placeholder: S.baseName(tp), 'aria-label': 'ชื่อเรียก ' + S.baseName(tp) });
+        name.addEventListener('input', function () {
+          var v = name.value.trim();
+          setting(tp).name = v === S.baseName(tp) ? '' : v;
+          S.applyTypeSettings(); S.save();
+        });
+        var prefix = el('input', { type: 'text', value: C.docNoFormat(tp).prefix, maxlength: '8', class: 'mono-in', 'aria-label': 'อักษรนำหน้า ' + def.name });
+        var warn = el('div', { class: 'help warn-text' });
+        function checkPrefix() {
+          var mine = C.docNoFormat(tp).prefix;
+          var clash = Object.keys(S.DOC_TYPES).filter(function (o) { return o !== tp && C.docNoFormat(o).prefix === mine; });
+          warn.textContent = clash.length ? 'ซ้ำกับ ' + clash.map(function (o) { return S.DOC_TYPES[o].name; }).join(', ') : '';
+        }
+        prefix.addEventListener('input', function () {
+          if (!settings.numbering) settings.numbering = {};
+          var cur = settings.numbering[tp] || {};
+          cur.prefix = prefix.value.replace(/\s+/g, '');
+          settings.numbering[tp] = cur;
+          checkPrefix();
+          S.save();
+        });
+        checkPrefix();
+        var nextCell = el('div', { class: 'next-cell' });
+        function drawNext() {
+          clear(nextCell);
+          var list = S.nextFor(tp);
+          U.append(nextCell, [
+            el('span', { text: list.map(function (n) { return S.DOC_TYPES[n].name; }).join(', ') || '—' }),
+            el('button', { class: 'btn sm', type: 'button', text: 'เลือก', onclick: function () { pickNext(tp, setting, drawNext); } })
+          ]);
+        }
+        drawNext();
+        var tr = el('tr', { class: S.typeEnabled(tp) ? '' : 'row-off' }, [
+          el('td', { class: 'c' }, on),
+          el('td', null, [name, el('div', { class: 'help', text: S.DOC_GROUPS[g].name })]),
+          el('td', null, [prefix, warn]),
+          el('td', { text: vatText(def.vat) }),
+          el('td', { text: stockText(def.stock) }),
+          el('td', null, nextCell),
+          el('td', null, el('button', { class: 'btn sm', type: 'button', text: 'หน้ากระดาษ', onclick: function () { global.Paper.editType(tp); } }))
+        ]);
+        return tr;
+      });
+    });
+
+    return U.card('ประเภทเอกสารในระบบ', [
+      el('p', { class: 'help', style: 'margin:0 0 10px', text: 'ปิดเอกสารที่ไม่ได้ใช้ให้หายจากปุ่ม "สร้างเอกสารใหม่" (เอกสารเก่ายังอยู่ครบ) · ตั้งชื่อเรียกเองได้ · ผลต่อภาษีและสต๊อกเป็นกฎบัญชี จึงแก้ไม่ได้' }),
+      el('div', { class: 'table-wrap' }, el('table', { class: 'grid-table doc-types' }, [
+        el('thead', null, el('tr', null, ['ใช้งาน', 'ชื่อเรียกในระบบ', 'อักษรนำหน้าเลขที่', 'ผลต่อภาษี', 'ผลต่อสต๊อก', 'สร้างต่อเป็น', 'รูปแบบ'].map(function (h) { return el('th', { text: h }); }))),
+        el('tbody', null, [].concat.apply([], rows))
+      ])),
+      el('div', { class: 'btn-row', style: 'margin-top:10px' }, el('button', {
+        class: 'btn sm', type: 'button', text: 'คืนค่าเริ่มต้นทั้งหมด',
+        onclick: function () {
+          U.confirmBox({ title: 'คืนค่าประเภทเอกสารทั้งหมด?', message: 'ชื่อเรียก การเปิด/ปิด และเอกสารต่อเนื่องจะกลับเป็นค่าเริ่มต้น (อักษรนำหน้าเลขที่ไม่เปลี่ยน)', confirmLabel: 'คืนค่า' },
+            function () { settings.docTypes = {}; S.applyTypeSettings(); S.save(); refresh(); });
+        }
+      }))
+    ]);
+  }
+
+  function pickNext(tp, setting, done) {
+    var def = S.DOC_TYPES[tp];
+    var current = S.nextFor(tp);
+    var candidates = Object.keys(S.DOC_TYPES).filter(function (o) {
+      return o !== tp && S.DOC_TYPES[o].party === def.party && S.typeEnabled(o);
+    });
+    var ov = U.overlay({ title: 'สร้างต่อจาก' + def.name, subtitle: 'เลือกเอกสารที่ออกต่อได้ ปุ่มจะขึ้นในหน้าเอกสารใบนี้', centred: true });
+    var boxes = candidates.map(function (o) {
+      var cb = el('input', { type: 'checkbox', checked: current.indexOf(o) >= 0, value: o });
+      return { o: o, cb: cb, row: el('label', { class: 'check' }, [cb, S.DOC_TYPES[o].name]) };
+    });
+    ov.body.appendChild(boxes.length
+      ? el('div', { class: 'check-grid', style: 'margin-top:0' }, boxes.map(function (b) { return b.row; }))
+      : el('p', { class: 'help', text: 'ไม่มีเอกสารที่ออกต่อได้' }));
+    U.append(ov.foot, [
+      el('button', { class: 'btn ghost', type: 'button', text: 'ใช้ค่าเริ่มต้น', onclick: function () {
+        delete setting(tp).next; S.save(); ov.close(); done();
+      } }),
+      el('div', { class: 'spacer' }),
+      el('button', { class: 'btn', type: 'button', text: 'ยกเลิก', onclick: ov.close }),
+      el('button', { class: 'btn primary', type: 'button', text: 'บันทึก', onclick: function () {
+        setting(tp).next = boxes.filter(function (b) { return b.cb.checked; }).map(function (b) { return b.o; });
+        S.save(); ov.close(); done();
+      } })
+    ]);
   }
 
   function restoreFlow(refresh) {

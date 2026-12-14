@@ -304,12 +304,40 @@
      combined delivery note/tax invoice is left out of the quotation's chain. */
   function nextFor(type) {
     var def = DOC_TYPES[type];
-    var list = (def && def.next) || [];
     var st = state && state.settings;
-    if (type === 'QUO' && st && st.taxPoint === 'payment') {
-      list = list.filter(function (t) { return t !== 'DLV'; });
+    var ov = typeSetting(type);
+    var list;
+    if (Array.isArray(ov.next)) {
+      list = ov.next.filter(function (t) { return DOC_TYPES[t] && t !== type; });
+    } else {
+      list = (def && def.next) || [];
+      if (type === 'QUO' && st && st.taxPoint === 'payment') {
+        list = list.filter(function (t) { return t !== 'DLV'; });
+      }
     }
-    return list;
+    return list.filter(typeEnabled);
+  }
+
+  /* Per-type choices the person makes in Settings, in settings.docTypes[type]:
+       name   — what the type is called on screen (blank = built-in name)
+       hidden — leave it out of "create new" and follow-on buttons
+       next   — follow-on types offered (absent = built-in chain)
+     The VAT and stock effects are accounting rules and stay fixed. */
+  var BASE_NAMES = {};
+  Object.keys(DOC_TYPES).forEach(function (t) { BASE_NAMES[t] = DOC_TYPES[t].name; });
+
+  function typeSetting(type) {
+    var all = state && state.settings && state.settings.docTypes;
+    return (all && all[type]) || {};
+  }
+  function typeEnabled(type) { return !!DOC_TYPES[type] && !typeSetting(type).hidden; }
+
+  /* Screens read DOC_TYPES[t].name directly, so renames are written into it. */
+  function applyTypeSettings() {
+    Object.keys(DOC_TYPES).forEach(function (t) {
+      var nm = String(typeSetting(t).name || '').trim();
+      DOC_TYPES[t].name = nm || BASE_NAMES[t];
+    });
   }
 
   /* ------------------------------------------------------------ persistence
@@ -332,7 +360,7 @@
   }
   var CONFIG_DEF = {
     org:       { get: function () { return state.org || {}; }, set: function (v) { state.org = v; } },
-    settings:  { get: function () { return state.settings || {}; }, set: function (v) { state.settings = Object.assign(defaultSettings(), v); } },
+    settings:  { get: function () { return state.settings || {}; }, set: function (v) { state.settings = Object.assign(defaultSettings(), v); applyTypeSettings(); } },
     meta:      { get: function () { return { version: 1, counters: state.counters || {} }; }, set: function (v) { state.counters = v.counters || {}; } },
     branding:  { get: function () { return state.branding || {}; }, set: function (v) { state.branding = v; } },
     logo:      imageConf('logo'),
@@ -403,7 +431,7 @@
         var parsed = JSON.parse(raw);
         if (parsed && parsed.version === 1 && Array.isArray(parsed.docs)) {
           parsed.settings = Object.assign(defaultSettings(), parsed.settings || {});
-          state = parsed; return state;
+          state = parsed; applyTypeSettings(); return state;
         }
       } catch (e) { /* corrupt payload — fall through to the seed */ }
     }
@@ -546,6 +574,7 @@
   /* First-run choice in shared mode: an empty book or the practice data. */
   function start(next) {
     state = next;
+    applyTypeSettings();
     if (mode === 'shared') { ready = true; flush(); }
     else writeLocal();
     return state;
@@ -629,6 +658,8 @@
     load: load, save: save, get: get, reset: reset, resetBlank: resetBlank, replace: replace,
     uid: uid, find: find, upsert: upsert, remove: remove,
     blank: blank, start: start, connect: connect, nextFor: nextFor,
+    typeEnabled: typeEnabled, typeSetting: typeSetting, applyTypeSettings: applyTypeSettings,
+    baseName: function (t) { return BASE_NAMES[t] || ''; },
     on: on, flush: flush,
     mode: function () { return mode; },
     status: function () { return status; },

@@ -666,9 +666,11 @@
     var ov = U.overlay({ title: 'สร้างเอกสารใหม่', subtitle: 'เลือกประเภทเอกสารที่ต้องการบันทึก', centred: true });
     Object.keys(S.DOC_GROUPS).forEach(function (g) {
       var grp = S.DOC_GROUPS[g];
+      var types = grp.types.filter(S.typeEnabled);
+      if (!types.length) return;
       ov.body.appendChild(el('div', null, [
         el('div', { class: 'rail-group', style: 'padding:4px 0 6px', text: grp.name }),
-        el('div', { class: 'btn-row' }, grp.types.map(function (tp) {
+        el('div', { class: 'btn-row' }, types.map(function (tp) {
           return el('button', {
             class: 'btn', type: 'button', text: S.DOC_TYPES[tp].name,
             onclick: function () { ov.close(); openEditor(blankDoc(tp), refresh); }

@@ -74,6 +74,10 @@ store.js → calc.js → ui.js → paper.js → documents.js → masters.js → 
       ห้ามเขียนข้อมูลตั้งต้นเองตอนโหลด
     - เปิดจากไฟล์ (`file://`) → `localStorage` คีย์ **`fadr.v1`** เหมือนเดิม (ธีมเก็บแยกที่ `fadr.theme`)
       ถ้า localStorage ใช้ไม่ได้ จะ fallback เป็น in-memory โดยไม่ error
+  - `settings.docTypes[type]` = สิ่งที่ผู้ใช้ปรับต่อชนิดเอกสารในหน้าตั้งค่า: `name` (ชื่อเรียก),
+    `hidden` (ปิดจากปุ่มสร้างใหม่/เอกสารต่อเนื่อง), `next` (เอกสารต่อเนื่อง) — `applyTypeSettings()`
+    เขียนชื่อใหม่ทับ `DOC_TYPES[t].name` ทุกครั้งที่ settings เปลี่ยน; ผล VAT/สต็อกแก้ไม่ได้
+    ใช้ `S.nextFor()` และ `S.typeEnabled()` แทนการอ่าน `def.next` ตรง ๆ
   - ค่าตั้งต้น (`defaultSettings`): `taxPoint: 'payment'` (ภาษีขายเกิดตอนรับเงิน — ตัดใบส่งของ/ใบกำกับ
     ออกจากเอกสารต่อเนื่องของใบเสนอราคา ผ่าน `Store.nextFor()`), `creditDays: 30`
   - artifact หลัก slug `4c036956-9642-43e9-8dc7-89994bdf27d2` ประกาศ capability `db`
