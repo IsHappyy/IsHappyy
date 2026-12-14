@@ -227,23 +227,58 @@
     return (11 - sum % 11) % 10 === Number(d.charAt(12));
   }
 
-  function nextDocNo(type, dateIso) {
-    var def = S.DOC_TYPES[type];
-    if (!def) return '';
-    var p = parts(dateIso || today());
-    var stamp = String((p.y + 543) % 100 < 10 ? '0' : '').concat(String((p.y + 543) % 100)) + pad(p.m);
-    var head = def.prefix + stamp + '-';
+  /* Document numbering, per type, from settings.numbering[type]:
+       prefix  — defaults to DOC_TYPES prefix
+       date    — YYMM (พ.ศ. 2 หลัก + เดือน, default) | YYYYMM (พ.ศ.) | CYYYYMM (ค.ศ.) | YY (พ.ศ.) | none
+       sep     — text between the date part and the running number (default '-')
+       digits  — running-number width, 3..6 (default 4)
+     The running number restarts whenever the prefix+date head changes, so a
+     monthly format restarts every month. */
+  var DOCNO_DATES = ['YYMM', 'YYYYMM', 'CYYYYMM', 'YY', 'none'];
+
+  function docNoFormat(type) {
+    var def = S.DOC_TYPES[type] || { prefix: '' };
+    var st = (S.get() && S.get().settings) || {};
+    var f = (st.numbering && st.numbering[type]) || {};
+    var prefix = f.prefix === undefined || f.prefix === null || String(f.prefix).trim() === '' ? def.prefix : String(f.prefix).trim();
+    var date = DOCNO_DATES.indexOf(f.date) >= 0 ? f.date : 'YYMM';
+    var digits = Math.min(6, Math.max(3, Math.round(Number(f.digits) || 4)));
+    var sep = f.sep === undefined || f.sep === null ? '-' : String(f.sep);
+    return { prefix: prefix, date: date, digits: digits, sep: sep };
+  }
+
+  function docNoHead(fmt, dateIso) {
+    var p = parts(dateIso) || parts(today());
+    var be = p.y + 543;
+    var stamp = fmt.date === 'YYYYMM' ? be + pad(p.m)
+      : fmt.date === 'CYYYYMM' ? p.y + pad(p.m)
+      : fmt.date === 'YY' ? String(be).slice(-2)
+      : fmt.date === 'none' ? ''
+      : String(be).slice(-2) + pad(p.m);
+    return fmt.prefix + stamp + (stamp ? fmt.sep : '');
+  }
+
+  function padSeq(n, width) {
+    var s = String(n);
+    while (s.length < width) s = '0' + s;
+    return s;
+  }
+
+  function nextDocNo(type, dateIso, fmtOverride) {
+    if (!S.DOC_TYPES[type]) return '';
+    var fmt = fmtOverride || docNoFormat(type);
+    var head = docNoHead(fmt, dateIso);
     var max = 0;
-    var docs = S.get().docs || [];
+    var docs = (S.get() && S.get().docs) || [];
     for (var i = 0; i < docs.length; i++) {
       var no = String(docs[i].docNo || '');
-      if (no.indexOf(def.prefix) !== 0) continue;
-      var tail = Number(no.slice(-4));
-      if (isFinite(tail) && tail > max) max = tail;
+      if (no.indexOf(head) !== 0) continue;
+      var rest = no.slice(head.length);
+      if (!/^\d+$/.test(rest)) continue;
+      var n = Number(rest);
+      if (n > max) max = n;
     }
-    var seq = String(max + 1);
-    while (seq.length < 4) seq = '0' + seq;
-    return head + seq;
+    return head + padSeq(max + 1, fmt.digits);
   }
 
   /* ------------------------------------------------------------ doc queries */
@@ -309,7 +344,7 @@
     claimDeadline: claimDeadline,
     taxIdValid: taxIdValid,
     AGING_BUCKETS: AGING_BUCKETS, agingBucket: agingBucket,
-    nextDocNo: nextDocNo, docDirection: docDirection,
+    nextDocNo: nextDocNo, docNoFormat: docNoFormat, DOCNO_DATES: DOCNO_DATES, docDirection: docDirection,
     isRevenue: isRevenue, isCost: isCost, isOutstanding: isOutstanding,
     signedTotal: signedTotal, signedBase: signedBase, signedVat: signedVat,
     stockEffect: stockEffect,

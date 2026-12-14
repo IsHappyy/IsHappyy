@@ -472,7 +472,7 @@
     host.appendChild(U.card('ประเภทเอกสารในระบบ', el('div', { class: 'table-wrap' }, U.table([
       { head: 'กลุ่ม', value: function (r) { return S.DOC_GROUPS[S.DOC_TYPES[r].group].name; } },
       { head: 'เอกสาร', value: function (r) { return S.DOC_TYPES[r].name; } },
-      { head: 'คำนำหน้าเลขที่', value: function (r) { return S.DOC_TYPES[r].prefix; } },
+      { head: 'คำนำหน้าเลขที่', value: function (r) { return C.docNoFormat(r).prefix; } },
       { head: 'ผลต่อรายงานภาษี', value: function (r) {
         var v = S.DOC_TYPES[r].vat;
         return v === 'output' ? 'ภาษีขาย' : v === 'output-neg' ? 'ภาษีขาย (ลดหนี้)' : v === 'input' ? 'ภาษีซื้อ' : 'ไม่กระทบภาษี';

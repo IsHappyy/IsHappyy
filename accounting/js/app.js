@@ -15,6 +15,7 @@
     { id: 'contacts',  name: 'สมุดรายชื่อ',       icon: 'users',   group: 'ข้อมูลหลัก',  title: 'ลูกค้าและผู้จำหน่าย' },
     { id: 'items',     name: 'สินค้าและวัตถุดิบ',  icon: 'boxes',   group: 'ข้อมูลหลัก',  title: 'สินค้า วัตถุดิบ และยอดคงเหลือ' },
     { id: 'centers',   name: 'ศูนย์ต้นทุน',       icon: 'factory', group: 'ข้อมูลหลัก',  title: 'ศูนย์ต้นทุนและช่องทางการเงิน' },
+    { id: 'doc-settings', name: 'ตั้งค่าเอกสาร',   icon: 'docs',    group: 'ข้อมูลหลัก',  title: 'ตั้งค่ารูปแบบเอกสาร' },
     { id: 'settings',  name: 'ตั้งค่า',           icon: 'cog',     group: 'ข้อมูลหลัก',  title: 'ตั้งค่ากิจการและข้อมูลระบบ' }
   ];
 
@@ -276,6 +277,7 @@
     else if (v.id === 'items') global.Masters.renderItems(sheet, refresh);
     else if (v.id === 'centers') global.Masters.renderCostCenters(sheet, refresh);
     else if (v.id === 'settings') global.Masters.renderSettings(sheet, refresh);
+    else if (v.id === 'doc-settings') global.Paper.renderSettings(sheet, refresh);
 
     updateTallies();
     if (keepScroll !== true) { try { global.scrollTo(0, 0); } catch (e) { /* ignore */ } }
@@ -294,6 +296,7 @@
     if (id === 'items') return 'ยอดคงเหลือคำนวณจากเอกสารรับ–จ่ายและใบเบิกวัตถุดิบทั้งหมด';
     if (id === 'centers') return 'แท็กเอกสารตามไลน์ผลิตหรือแผนก เพื่อดูกำไรขั้นต้นแยกตามไลน์';
     if (id === 'settings') return 'ข้อมูลกิจการ อัตราภาษี และการสำรองข้อมูล';
+    if (id === 'doc-settings') return 'หัวกระดาษ โลโก้ ตราประทับ ลายเซ็น ข้อความ และเลขที่ของเอกสารแต่ละชนิด';
     return '';
   }
 

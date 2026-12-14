@@ -47,10 +47,10 @@ node server.mjs backup          # สำรองฐานข้อมูลท�
 ### ลำดับการโหลด (สำคัญ — แก้ `index.html` ต้องรักษาลำดับนี้)
 
 ```
-store.js → calc.js → ui.js → documents.js → masters.js → tax.js → reports.js → app.js
+store.js → calc.js → ui.js → paper.js → documents.js → masters.js → tax.js → reports.js → app.js
 ```
 
-แต่ละไฟล์ประกาศ global namespace ตัวเดียว: `Store` `Calc` `UI` `Documents` `Masters`
+แต่ละไฟล์ประกาศ global namespace ตัวเดียว: `Store` `Calc` `UI` `Paper` `Documents` `Masters`
 `Tax` `Reports` `App` และอ้างถึงกันผ่าน global เหล่านั้น ไม่มี bundler ไม่มี transpiler
 โค้ดเป็น ES5-compatible (`var`, `function`) ทั้งหมด
 
@@ -77,13 +77,22 @@ store.js → calc.js → ui.js → documents.js → masters.js → tax.js → re
   - ค่าตั้งต้น (`defaultSettings`): `taxPoint: 'payment'` (ภาษีขายเกิดตอนรับเงิน — ตัดใบส่งของ/ใบกำกับ
     ออกจากเอกสารต่อเนื่องของใบเสนอราคา ผ่าน `Store.nextFor()`), `creditDays: 30`
   - artifact หลัก slug `4c036956-9642-43e9-8dc7-89994bdf27d2` ประกาศ capability `db`
-    (rules: read/write = `interact`)
+    (rules: read/write = `interact`) และ `downloads` (บันทึก PDF/PNG)
+  - `config/branding` = รูปแบบเอกสาร (`state.branding`: สี ฟอนต์ ข้อมูลชำระเงิน ข้อความท้าย
+    `templates[type]`), รูปภาพอยู่แยกเอกสารละรูปที่ `config/logo` `config/stamp` `config/signature`
+    (`state.images`, data URL PNG ≤ ~240 KB)
 - **`calc.js`** — ฟังก์ชันล้วน ไม่แตะ DOM: `totals()` (VAT รวมใน/แยกนอก), `whtAmount()`
   (คิดจากฐานก่อน VAT เสมอ), `bahtText()`, วันที่ พ.ศ. (`thaiDate`), `claimDeadline()`
-  (สิทธิ์ภาษีซื้อ 6 เดือน), `nextDocNo()` (เลขที่รูปแบบ `XX` + ปีเดือน พ.ศ. + ลำดับ 4 หลัก)
+  (สิทธิ์ภาษีซื้อ 6 เดือน), `nextDocNo()` (เลขที่ตาม `settings.numbering[type]` ผ่าน
+  `docNoFormat()` — ค่าปริยาย prefix ของชนิดเอกสาร + ปีเดือน พ.ศ. + `-` + ลำดับ 4 หลัก
+  ลำดับเริ่มใหม่เมื่อส่วนหน้าเปลี่ยน), `taxIdValid()`
   ทุกกฎทางบัญชีอยู่ที่นี่ หน้าจออื่นห้ามคำนวณเอง
 - **`ui.js`** — primitive สร้าง DOM (`el`, `table`, `overlay`, `toast`, `exportPanel`,
   กราฟ SVG) ไม่มี framework
+- **`paper.js`** — หน้ากระดาษ A4 ที่ส่งลูกค้า (`Paper.sheet`), แม่แบบต่อชนิดเอกสาร
+  (`TYPE_DEFAULTS` + สิ่งที่ผู้ใช้แก้ใน `branding.templates`), หน้า "ตั้งค่าเอกสาร" และการบันทึก
+  PDF/PNG (html2canvas + jsPDF โหลดจาก cdnjs ตอนกดเท่านั้น) — html2canvas อ่าน `color-mix()`
+  ไม่ได้ ห้ามใช้ใน CSS ของ `.a4` (คำนวณสีใน JS แทน เช่น `tint()`)
 - **`documents.js` / `masters.js` / `tax.js` / `reports.js`** — หนึ่งไฟล์ต่อกลุ่มหน้าจอ
   แต่ละไฟล์เปิดเมธอด `render…(host, refresh)` ให้ `app.js` เรียก
 - **`app.js`** — รายการเมนู (`VIEWS`), หน้าภาพรวม, router ตาม `location.hash`
@@ -94,7 +103,8 @@ store.js → calc.js → ui.js → documents.js → masters.js → tax.js → re
 
 - ไม่ใช้ `alert`/`confirm`/`window.print`/การสั่งดาวน์โหลดจากสคริปต์ — หน้านี้ถูก publish
   เป็น artifact ด้วย ซึ่ง sandbox ปิดสิ่งเหล่านี้ไว้ ให้ใช้ `UI.overlay`, `UI.confirmBox`
-  และ `UI.exportPanel` (กดคัดลอก CSV/JSON) แทน
+  และ `UI.exportPanel` (กดคัดลอก CSV/JSON) แทน ยกเว้นใน `paper.js`: บันทึกไฟล์ผ่าน capability
+  `downloads` บน claude.ai และใช้ลิงก์ดาวน์โหลด/`window.print` เฉพาะตอนเปิดจากไฟล์
 - ข้อความบน UI เป็นภาษาไทยทั้งหมด วันที่แสดงเป็น พ.ศ.
 - ธีมสว่าง/มืด: token ทั้งหมดประกาศใน `:root` ของ `css/app.css` แล้ว override ใน
   `@media (prefers-color-scheme: dark)` และ `:root[data-theme="dark"]`

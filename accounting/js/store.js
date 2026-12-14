@@ -147,6 +147,8 @@
       },
       settings: defaultSettings(),
       counters: {},
+      branding: {},
+      images: {},
       costCenters: cc,
       items: items,
       contacts: contacts,
@@ -292,7 +294,9 @@
         { id: 'ac1', name: 'เงินสด', type: 'petty', bank: '', number: '', branch: '' }
       ],
       docs: [],
-      vatFilings: []
+      vatFilings: [],
+      branding: {},
+      images: {}
     };
   }
 
@@ -318,7 +322,24 @@
      Screens keep mutating the in-memory state; save() works out which rows
      differ from what the database last confirmed and writes only those. */
   var COLLS = ['docs', 'contacts', 'items', 'costCenters', 'accounts', 'vatFilings'];
-  var CONFIG = ['org', 'settings', 'meta'];
+  /* Singletons, each its own database document under config/. Images get a
+     document each so one large logo cannot push the others over a size cap. */
+  function imageConf(name) {
+    return {
+      get: function () { return { data: String((state.images || {})[name] || '') }; },
+      set: function (v) { if (!state.images) state.images = {}; state.images[name] = String(v.data || ''); }
+    };
+  }
+  var CONFIG_DEF = {
+    org:       { get: function () { return state.org || {}; }, set: function (v) { state.org = v; } },
+    settings:  { get: function () { return state.settings || {}; }, set: function (v) { state.settings = Object.assign(defaultSettings(), v); } },
+    meta:      { get: function () { return { version: 1, counters: state.counters || {} }; }, set: function (v) { state.counters = v.counters || {}; } },
+    branding:  { get: function () { return state.branding || {}; }, set: function (v) { state.branding = v; } },
+    logo:      imageConf('logo'),
+    stamp:     imageConf('stamp'),
+    signature: imageConf('signature')
+  };
+  var CONFIG = Object.keys(CONFIG_DEF);
 
   var state = null;
   var mode = 'local';          // local | shared
@@ -356,10 +377,7 @@
     return copy;
   }
 
-  function configValue(name) {
-    if (name === 'meta') return { version: 1, counters: state.counters || {} };
-    return state[name] || {};
-  }
+  function configValue(name) { return CONFIG_DEF[name].get(); }
 
   /* Everything the in-memory state says should be in the database. */
   function localImage() {
@@ -460,9 +478,7 @@
         var json = stable(row);
         var dirty = synced[key] !== undefined && stable(configValue(n)) !== synced[key];
         if (!dirty && json !== stable(configValue(n))) {
-          if (n === 'meta') state.counters = row.counters || {};
-          else if (n === 'settings') state.settings = Object.assign(defaultSettings(), row);
-          else state[n] = row;
+          CONFIG_DEF[n].set(row);
           changedCfg = true;
         }
         synced[key] = json;
@@ -538,7 +554,11 @@
   function get() { return state || load(); }
 
   function reset() { return start(seed()); }
-  function resetBlank() { return start(blank(state && state.org)); }
+  function resetBlank() {
+    var next = blank(state && state.org);
+    if (state) { next.branding = state.branding || {}; next.images = state.images || {}; next.settings = Object.assign(defaultSettings(), state.settings || {}); }
+    return start(next);
+  }
 
   function replace(next) {
     if (!next || typeof next !== 'object' || !Array.isArray(next.docs)) throw new Error('ไฟล์ข้อมูลไม่ถูกต้อง: ไม่พบรายการเอกสาร');

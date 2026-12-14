@@ -55,7 +55,7 @@
       costCenterId: (S.get().costCenters[0] || {}).id || '',
       refNo: '',
       description: '',
-      note: '',
+      note: global.Paper ? (global.Paper.template(type).note || '') : '',
       internalNote: '',
       category: def.group === 'expense' || type === 'GRN' ? S.EXPENSE_CATEGORIES[0] : '',
       priceMode: S.get().settings.priceMode || 'exclusive',
@@ -531,92 +531,12 @@
   }
 
   /* -------------------------------------------------------------- preview */
+  /* The printed face (A4, PDF, PNG) lives in paper.js. */
   function openPreview(doc) {
-    var def = S.DOC_TYPES[doc.type];
-    var org = S.get().org;
-    var contact = S.find('contacts', doc.partyId);
-    var t = C.totals(doc, vatRate());
-    var wht = C.whtAmount(doc, vatRate());
-
-    var ov = U.overlay({ title: def.name, subtitle: doc.docNo + ' · ' + C.thaiDate(doc.date) });
-
-    var linesRows = (doc.lines || []).map(function (l, i) {
-      var amount = C.round2(C.num(l.qty) * C.num(l.unitPrice) - C.num(l.discount));
-      return el('tr', null, [
-        el('td', { class: 'r', text: String(i + 1) }),
-        el('td', { text: l.name || '' }),
-        el('td', { class: 'r', text: C.qty(l.qty) }),
-        el('td', { text: l.unit || '' }),
-        el('td', { class: 'r', text: C.money(l.unitPrice) }),
-        el('td', { class: 'r', text: C.money(amount) })
-      ]);
-    });
-
-    var paper = el('div', { class: 'paper' }, [
-      el('div', { class: 'ph' }, [
-        el('div', null, [
-          el('div', { class: 'co', text: org.name }),
-          el('div', { text: org.address + ' ' + org.postcode }),
-          el('div', { text: 'เลขประจำตัวผู้เสียภาษี ' + org.taxId + ' (' + org.branch + ')' }),
-          el('div', { text: 'โทร. ' + org.phone + (org.email ? ' · ' + org.email : '') })
-        ]),
-        el('div', { class: 'meta' }, [
-          el('div', { class: 'dt', text: def.name }),
-          el('div', { text: 'เลขที่ ' + doc.docNo }),
-          el('div', { text: 'วันที่ ' + C.thaiDate(doc.date) }),
-          doc.dueDate && doc.dueDate !== doc.date ? el('div', { text: 'ครบกำหนด ' + C.thaiDate(doc.dueDate) }) : null,
-          doc.refNo ? el('div', { text: 'อ้างอิง ' + doc.refNo }) : null
-        ])
-      ]),
-      el('div', { class: 'pparty' }, [
-        el('div', null, [
-          el('div', { class: 'k', text: def.party === 'vendor' ? 'ผู้จำหน่าย' : def.party === 'customer' ? 'ลูกค้า' : 'หน่วยงานภายใน' }),
-          el('div', { style: 'font-weight:600', text: contact ? contact.name : (S.costCenterName(doc.costCenterId) || '—') }),
-          contact ? el('div', { text: contact.address + ' ' + contact.postcode }) : null,
-          contact ? el('div', { text: 'เลขประจำตัวผู้เสียภาษี ' + contact.taxId + (contact.branch ? ' (' + contact.branch + ')' : '') }) : null
-        ]),
-        el('div', null, [
-          el('div', { class: 'k', text: 'ศูนย์ต้นทุน / ไลน์ผลิต' }),
-          el('div', { text: S.costCenterName(doc.costCenterId) || '—' }),
-          el('div', { class: 'k', style: 'margin-top:8px', text: 'รายละเอียด' }),
-          el('div', { text: doc.description || '—' })
-        ])
-      ]),
-      el('table', null, [
-        el('thead', null, el('tr', null, [
-          el('th', { style: 'width:34px' }, '#'),
-          el('th', null, 'รายการ'),
-          el('th', { style: 'width:78px' }, 'จำนวน'),
-          el('th', { style: 'width:64px' }, 'หน่วย'),
-          el('th', { style: 'width:86px' }, 'ราคา/หน่วย'),
-          el('th', { style: 'width:96px' }, 'มูลค่า')
-        ])),
-        el('tbody', null, linesRows)
-      ]),
-      el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap;margin-top:12px' }, [
-        el('div', { style: 'flex:1;min-width:200px;font-size:11.5px;color:var(--ink-2)' }, [
-          el('div', { text: '(' + C.bahtText(t.total - wht) + ')' }),
-          doc.note ? el('div', { style: 'margin-top:8px' }, [el('strong', { text: 'หมายเหตุ: ' }), doc.note]) : null,
-          doc.taxInvoice && doc.taxInvoice.no ? el('div', { style: 'margin-top:8px', text: 'ใบกำกับภาษีผู้จำหน่าย ' + doc.taxInvoice.no + ' ลว. ' + C.thaiDateShort(doc.taxInvoice.date) }) : null
-        ]),
-        totalsPanel(doc)
-      ]),
-      el('div', { class: 'psign' }, [
-        el('div', { text: 'ผู้จัดทำ' }),
-        el('div', { text: 'ผู้ตรวจสอบ' }),
-        el('div', { text: 'ผู้อนุมัติ' }),
-        el('div', { text: def.group === 'sale' ? 'ผู้รับสินค้า / ผู้รับบริการ' : 'ผู้ส่งมอบ' })
-      ])
-    ]);
-
-    ov.body.appendChild(paper);
-
-    U.append(ov.foot, [
-      el('span', { style: 'font-size:12px;color:var(--ink-3)', text: 'หน้าตัวอย่างสำหรับตรวจทานก่อนนำส่ง' }),
-      el('div', { class: 'spacer' }),
-      el('button', { class: 'btn', type: 'button', text: 'คัดลอกเป็นข้อความ', onclick: function () { U.copyText(docAsText(doc), 'คัดลอกเอกสารแล้ว'); } }),
-      el('button', { class: 'btn', type: 'button', text: 'ปิด', onclick: ov.close })
-    ]);
+    global.Paper.openPreview(doc, el('button', {
+      class: 'btn', type: 'button', text: 'คัดลอกเป็นข้อความ',
+      onclick: function () { U.copyText(docAsText(doc), 'คัดลอกเอกสารแล้ว'); }
+    }));
   }
 
   function docAsText(doc) {
