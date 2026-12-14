@@ -1,6 +1,7 @@
 /* store.js — schema, seed data and persistence for the factory document register.
-   All state lives in one plain object; localStorage is a convenience, not the
-   source of truth, so the app must render correctly when it is empty or throws. */
+   All state lives in one plain object. On claude.ai it is mirrored to the
+   artifact's shared database so both machines work on the same books; opened
+   from a file it falls back to localStorage (or memory if that throws). */
 (function (global) {
   'use strict';
 
@@ -144,7 +145,7 @@
         businessType: 'ผลิตและจำหน่ายบรรจุภัณฑ์พลาสติก',
         fiscalYearEnd: '12-31'
       },
-      settings: { vatRate: 7, priceMode: 'exclusive', numberFormat: 'prefix-yymm-seq' },
+      settings: defaultSettings(),
       counters: {},
       costCenters: cc,
       items: items,
@@ -253,42 +254,298 @@
     return d;
   }
 
-  /* ------------------------------------------------------------ persistence */
+  /* Settings every new book starts from. The factory works to customer
+     drawings (hire of work), so output VAT arises when payment is received:
+     quotation -> billing note -> tax invoice/receipt on payment. */
+  function defaultSettings() {
+    return { vatRate: 7, priceMode: 'exclusive', numberFormat: 'prefix-yymm-seq', taxPoint: 'payment', creditDays: 30 };
+  }
+
+  /* An empty book for real use: only the company header and two starter
+     cost centres and one cash account, everything else is entered by hand. */
+  function blank(org) {
+    org = org || {};
+    return {
+      version: 1,
+      org: {
+        name: String(org.name || ''),
+        nameEn: String(org.nameEn || ''),
+        taxId: String(org.taxId || ''),
+        branch: String(org.branch || 'สำนักงานใหญ่'),
+        address: String(org.address || ''),
+        postcode: String(org.postcode || ''),
+        phone: String(org.phone || ''),
+        email: String(org.email || ''),
+        vatRegistered: org.vatRegistered !== false,
+        businessType: String(org.businessType || 'รับจ้างผลิตชิ้นงานตามแบบ'),
+        fiscalYearEnd: '12-31'
+      },
+      settings: defaultSettings(),
+      counters: {},
+      costCenters: [
+        { id: 'cc1', code: 'PRD', name: 'ฝ่ายผลิต' },
+        { id: 'cc2', code: 'OFF', name: 'สำนักงาน' }
+      ],
+      items: [],
+      contacts: [],
+      accounts: [
+        { id: 'ac1', name: 'เงินสด', type: 'petty', bank: '', number: '', branch: '' }
+      ],
+      docs: [],
+      vatFilings: []
+    };
+  }
+
+  /* Which follow-on documents to offer. When output VAT arises on payment the
+     combined delivery note/tax invoice is left out of the quotation's chain. */
+  function nextFor(type) {
+    var def = DOC_TYPES[type];
+    var list = (def && def.next) || [];
+    var st = state && state.settings;
+    if (type === 'QUO' && st && st.taxPoint === 'payment') {
+      list = list.filter(function (t) { return t !== 'DLV'; });
+    }
+    return list;
+  }
+
+  /* ------------------------------------------------------------ persistence
+     Two back ends behind one synchronous API (get/save/upsert/remove):
+       local  — localStorage, used when the page is opened from a file
+       shared — the artifact database on claude.ai, so every machine signed
+                in to the same account sees one set of books.
+     In shared mode every list row is its own database document
+     (docs/<id>, contacts/<id> …) and the singletons live under config/.
+     Screens keep mutating the in-memory state; save() works out which rows
+     differ from what the database last confirmed and writes only those. */
+  var COLLS = ['docs', 'contacts', 'items', 'costCenters', 'accounts', 'vatFilings'];
+  var CONFIG = ['org', 'settings', 'meta'];
+
   var state = null;
+  var mode = 'local';          // local | shared
+  var db = null;
+  var synced = {};             // 'coll/id' -> stable JSON the database holds
+  var loadedColl = {};         // which subscriptions have answered from the server
+  var ready = false;
+  var flushTimer = null, flushing = false, flushAgain = false, retryTimer = null;
+  var status = 'local';        // local | connecting | synced | saving | error | offline
+  var listeners = { status: [], change: [] };
+
+  function emit(kind, arg) {
+    listeners[kind].forEach(function (fn) { try { fn(arg); } catch (e) { /* listener errors stay local */ } });
+  }
+  function on(kind, fn) { listeners[kind].push(fn); }
+  function setStatus(s) { if (s !== status) { status = s; emit('status', s); } }
+
+  /* JSON with sorted keys, so two copies of the same row compare equal
+     whatever order the database hands the fields back in. */
+  function stable(v) {
+    if (v === null || typeof v !== 'object') return JSON.stringify(v === undefined ? null : v);
+    if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
+    var keys = Object.keys(v).filter(function (k) { return v[k] !== undefined && typeof v[k] !== 'function'; }).sort();
+    return '{' + keys.map(function (k) { return JSON.stringify(k) + ':' + stable(v[k]); }).join(',') + '}';
+  }
+
+  /* What is stored for a row: derived fields stay out (stock on hand is
+     recomputed from the documents every time). */
+  function stored(coll, row) {
+    var copy = JSON.parse(JSON.stringify(row));
+    if (coll === 'items') {
+      if (copy.openingQty === undefined) copy.openingQty = Number(copy.stockQty) || 0;
+      delete copy.stockQty;
+    }
+    return copy;
+  }
+
+  function configValue(name) {
+    if (name === 'meta') return { version: 1, counters: state.counters || {} };
+    return state[name] || {};
+  }
+
+  /* Everything the in-memory state says should be in the database. */
+  function localImage() {
+    var img = {};
+    COLLS.forEach(function (c) {
+      (state[c] || []).forEach(function (r) { if (r && r.id) img[c + '/' + r.id] = stable(stored(c, r)); });
+    });
+    CONFIG.forEach(function (n) { img['config/' + n] = stable(configValue(n)); });
+    return img;
+  }
+
+  function writeLocal() {
+    try { global.localStorage.setItem(STORE_KEY, JSON.stringify(state)); return true; }
+    catch (e) { return false; }
+  }
 
   function load() {
+    if (mode === 'shared') return state;
     var raw = null;
     try { raw = global.localStorage.getItem(STORE_KEY); } catch (e) { raw = null; }
     if (raw) {
       try {
         var parsed = JSON.parse(raw);
-        if (parsed && parsed.version === 1 && Array.isArray(parsed.docs)) { state = parsed; return state; }
+        if (parsed && parsed.version === 1 && Array.isArray(parsed.docs)) {
+          parsed.settings = Object.assign(defaultSettings(), parsed.settings || {});
+          state = parsed; return state;
+        }
       } catch (e) { /* corrupt payload — fall through to the seed */ }
     }
     state = seed();
-    save();
+    writeLocal();
     return state;
   }
 
   function save() {
-    try { global.localStorage.setItem(STORE_KEY, JSON.stringify(state)); return true; }
-    catch (e) { return false; }
+    if (mode !== 'shared') return writeLocal();
+    if (!ready) return false;        // never write before the database has answered
+    clearTimeout(flushTimer);
+    flushTimer = setTimeout(flush, 400);
+    return true;
+  }
+
+  /* Push every row that differs from what the database last confirmed.
+     Runs at most once at a time; edits made meanwhile trigger another pass. */
+  function flush() {
+    clearTimeout(flushTimer); flushTimer = null;
+    if (mode !== 'shared' || !db || !ready) return;
+    if (flushing) { flushAgain = true; return; }
+    var img = localImage();
+    var ops = [];
+    Object.keys(img).forEach(function (k) { if (img[k] !== synced[k]) ops.push({ set: true, key: k, json: img[k] }); });
+    Object.keys(synced).forEach(function (k) { if (!(k in img)) ops.push({ set: false, key: k }); });
+    if (!ops.length) { if (status !== 'offline') setStatus('synced'); return; }
+
+    flushing = true; flushAgain = false;
+    setStatus('saving');
+    var failed = 0, i = 0, running = 0;
+    function next() {
+      if (i >= ops.length) { if (!running) done(); return; }
+      var op = ops[i++];
+      running++;
+      var ref = db.doc(op.key);
+      var p = op.set ? ref.set(JSON.parse(op.json)) : ref.delete();
+      Promise.resolve(p).then(function () {
+        if (op.set) synced[op.key] = op.json; else delete synced[op.key];
+      }, function () { failed++; }).then(function () { running--; next(); });
+    }
+    function done() {
+      flushing = false;
+      if (failed) {
+        setStatus('error');
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(flush, 8000);
+      } else if (flushAgain) flush();
+      else setStatus('synced');
+    }
+    for (var n = 0; n < 4; n++) next();
+  }
+
+  /* Fold a database snapshot of one collection into the in-memory state.
+     A row edited here and not yet written keeps the local copy (it is about
+     to be written over the remote one). Returns true when anything changed. */
+  function applyColl(coll, snap) {
+    var fresh = !(snap.metadata && snap.metadata.fromCache);
+    var incoming = {};
+    snap.docs.forEach(function (d) {
+      var row = JSON.parse(JSON.stringify(d.data() || {}));
+      row.id = d.id;
+      incoming[d.id] = row;
+    });
+
+    if (coll === 'config') {
+      var changedCfg = false;
+      CONFIG.forEach(function (n) {
+        var key = 'config/' + n, row = incoming[n];
+        if (!row) return;
+        delete row.id;
+        var json = stable(row);
+        var dirty = synced[key] !== undefined && stable(configValue(n)) !== synced[key];
+        if (!dirty && json !== stable(configValue(n))) {
+          if (n === 'meta') state.counters = row.counters || {};
+          else if (n === 'settings') state.settings = Object.assign(defaultSettings(), row);
+          else state[n] = row;
+          changedCfg = true;
+        }
+        synced[key] = json;
+      });
+      return changedCfg;
+    }
+
+    var list = state[coll] || (state[coll] = []);
+    var out = [], seen = {}, changed = false;
+    list.forEach(function (r) {
+      var key = coll + '/' + r.id;
+      var mine = stable(stored(coll, r));
+      var dirty = mine !== synced[key];
+      seen[r.id] = true;
+      if (incoming[r.id]) {
+        var json = stable(stored(coll, incoming[r.id]));
+        if (!dirty && json !== mine) { out.push(incoming[r.id]); changed = true; }
+        else out.push(r);
+        synced[key] = json;
+      } else if (fresh && synced[key] !== undefined && !dirty) {
+        delete synced[key]; changed = true;          // deleted on another machine
+      } else {
+        out.push(r);
+      }
+    });
+    Object.keys(incoming).forEach(function (id) {
+      if (seen[id]) return;
+      out.push(incoming[id]);
+      synced[coll + '/' + id] = stable(stored(coll, incoming[id]));
+      changed = true;
+    });
+    state[coll] = out;
+    return changed;
+  }
+
+  /* Open the shared database. onReady(info) is called once every collection
+     has answered from the server: info.empty says no book exists yet. */
+  function connect(database, onReady) {
+    mode = 'shared';
+    db = database;
+    state = blank();
+    state.docs = []; state.costCenters = []; state.accounts = [];
+    setStatus('connecting');
+    var names = COLLS.concat(['config']);
+    names.forEach(function (coll) {
+      db.collection(coll).onSnapshot(function (snap) {
+        var changed = applyColl(coll, snap);
+        if (!(snap.metadata && snap.metadata.fromCache)) loadedColl[coll] = true;
+        if (!ready) {
+          if (names.every(function (n) { return loadedColl[n]; })) {
+            ready = true;
+            setStatus('synced');
+            onReady({ empty: synced['config/org'] === undefined && !(state.docs || []).length });
+          }
+          return;
+        }
+        if (status === 'offline') setStatus('synced');
+        if (changed) emit('change', coll);
+      }, function () {
+        setStatus('offline');
+      });
+    });
+  }
+
+  /* First-run choice in shared mode: an empty book or the practice data. */
+  function start(next) {
+    state = next;
+    if (mode === 'shared') { ready = true; flush(); }
+    else writeLocal();
+    return state;
   }
 
   function get() { return state || load(); }
 
-  function reset() {
-    state = seed();
-    save();
-    return state;
-  }
+  function reset() { return start(seed()); }
+  function resetBlank() { return start(blank(state && state.org)); }
 
   function replace(next) {
     if (!next || typeof next !== 'object' || !Array.isArray(next.docs)) throw new Error('ไฟล์ข้อมูลไม่ถูกต้อง: ไม่พบรายการเอกสาร');
     next.version = 1;
-    state = next;
-    save();
-    return state;
+    next.settings = Object.assign(defaultSettings(), next.settings || {});
+    COLLS.forEach(function (c) { if (!Array.isArray(next[c])) next[c] = []; });
+    return start(next);
   }
 
   function uid(prefix) {
@@ -322,6 +579,14 @@
     return false;
   }
 
+  /* Try to get pending edits out before the tab goes away. */
+  if (global.addEventListener) {
+    global.addEventListener('pagehide', function () { if (flushTimer) flush(); });
+    global.addEventListener('visibilitychange', function () {
+      if (global.document && global.document.visibilityState === 'hidden' && flushTimer) flush();
+    });
+  }
+
   function partyName(id) {
     var c = find('contacts', id);
     return c ? c.name : '';
@@ -341,8 +606,12 @@
     WHT_TYPES: WHT_TYPES,
     EXPENSE_CATEGORIES: EXPENSE_CATEGORIES,
     statusLabel: statusLabel,
-    load: load, save: save, get: get, reset: reset, replace: replace,
+    load: load, save: save, get: get, reset: reset, resetBlank: resetBlank, replace: replace,
     uid: uid, find: find, upsert: upsert, remove: remove,
+    blank: blank, start: start, connect: connect, nextFor: nextFor,
+    on: on, flush: flush,
+    mode: function () { return mode; },
+    status: function () { return status; },
     partyName: partyName, costCenterName: costCenterName
   };
 })(window);

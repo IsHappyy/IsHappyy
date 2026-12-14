@@ -88,6 +88,7 @@
       if (scrim.parentNode) scrim.parentNode.removeChild(scrim);
       document.removeEventListener('keydown', onKey);
       if (opts.onClose) opts.onClose();
+      if (global.App && global.App.afterOverlay) global.App.afterOverlay();
     }
     function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); close(); } }
 

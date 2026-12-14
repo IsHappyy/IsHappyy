@@ -217,6 +217,16 @@
   /* --------------------------------------------------------- doc numbering
      PREFIX + YYMM + '-' + four-digit sequence, continuing from whatever the
      register already holds so imported data keeps its own run. */
+  /* Thai 13-digit taxpayer ID: weighted sum of the first 12 digits (13..2),
+     check digit = (11 - sum mod 11) mod 10. */
+  function taxIdValid(id) {
+    var d = String(id || '').replace(/[^0-9]/g, '');
+    if (d.length !== 13) return false;
+    var sum = 0;
+    for (var i = 0; i < 12; i++) sum += Number(d.charAt(i)) * (13 - i);
+    return (11 - sum % 11) % 10 === Number(d.charAt(12));
+  }
+
   function nextDocNo(type, dateIso) {
     var def = S.DOC_TYPES[type];
     if (!def) return '';
@@ -297,6 +307,7 @@
     monthKey: monthKey, monthLabel: monthLabel, monthLabelFull: monthLabelFull,
     addDays: addDays, daysBetween: daysBetween, shiftMonth: shiftMonth,
     claimDeadline: claimDeadline,
+    taxIdValid: taxIdValid,
     AGING_BUCKETS: AGING_BUCKETS, agingBucket: agingBucket,
     nextDocNo: nextDocNo, docDirection: docDirection,
     isRevenue: isRevenue, isCost: isCost, isOutstanding: isOutstanding,

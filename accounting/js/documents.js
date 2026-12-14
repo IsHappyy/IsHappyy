@@ -700,8 +700,9 @@
       }))));
     }
 
-    if (def.next && def.next.length) {
-      ov.body.appendChild(U.card('สร้างเอกสารต่อเนื่อง', el('div', { class: 'btn-row' }, def.next.map(function (nt) {
+    var nextTypes = S.nextFor(doc.type);
+    if (nextTypes.length) {
+      ov.body.appendChild(U.card('สร้างเอกสารต่อเนื่อง', el('div', { class: 'btn-row' }, nextTypes.map(function (nt) {
         return el('button', {
           class: 'btn', type: 'button', text: 'สร้าง ' + S.DOC_TYPES[nt].name,
           onclick: function () {

@@ -56,7 +56,7 @@
     var isNew = !row;
     var w = row ? JSON.parse(JSON.stringify(row)) : {
       id: '', role: 'customer', entity: 'juristic', name: '', taxId: '', branch: 'สำนักงานใหญ่',
-      address: '', postcode: '', contact: '', phone: '', email: '', creditDays: 30
+      address: '', postcode: '', contact: '', phone: '', email: '', creditDays: S.get().settings.creditDays === undefined ? 30 : S.get().settings.creditDays
     };
     var ov = U.overlay({ title: isNew ? 'เพิ่มผู้ติดต่อ' : w.name, subtitle: 'ข้อมูลนี้ถูกดึงไปใช้บนหัวเอกสารและรายงานภาษี', centred: true });
 
@@ -386,6 +386,15 @@
 
     var elVatReg = el('input', { type: 'checkbox', checked: !!org.vatRegistered });
 
+    var elTaxPoint = U.select([
+      { value: 'payment',  label: 'ตอนได้รับเงิน (รับจ้างทำของ / บริการ)' },
+      { value: 'delivery', label: 'ตอนส่งมอบสินค้า (ซื้อมาขายไป)' }
+    ], settings.taxPoint || 'payment', {});
+    elTaxPoint.addEventListener('change', function () { settings.taxPoint = elTaxPoint.value; S.save(); refresh(); });
+
+    var elCredit = el('input', { type: 'number', value: settings.creditDays === undefined ? 30 : settings.creditDays, min: '0', step: '1' });
+    elCredit.addEventListener('change', function () { settings.creditDays = Math.max(0, Math.round(C.num(elCredit.value))); S.save(); });
+
     host.appendChild(U.card('ข้อมูลกิจการ', [
       el('div', { class: 'form-grid' }, [
         U.field('ชื่อกิจการ (ไทย)', bindOrg('name', el('input', { type: 'text', value: org.name }))),
@@ -407,6 +416,8 @@
       el('div', { class: 'form-grid' }, [
         U.field('อัตราภาษีมูลค่าเพิ่ม (%)', elVat),
         U.field('รูปแบบราคาเริ่มต้น', elPriceMode),
+        U.field('ภาษีขายเกิดขึ้น', elTaxPoint, 'ตอนได้รับเงิน: ใบเสนอราคา → ใบวางบิล → ใบกำกับภาษี/ใบเสร็จ'),
+        U.field('เครดิตลูกค้าเริ่มต้น (วัน)', elCredit, 'ใช้เป็นค่าตั้งต้นเมื่อเพิ่มลูกค้าใหม่'),
         el('div', { class: 'field grow' }, [
           el('label', { text: 'สถานะ VAT' }),
           el('label', { class: 'check' }, [elVatReg, 'จดทะเบียนภาษีมูลค่าเพิ่มแล้ว'])
@@ -420,8 +431,9 @@
     /* backup — the frame refuses script-started downloads, so the JSON text
        itself is the backup, with a file input for restore */
     host.appendChild(U.card('สำรองและกู้คืนข้อมูล', [
-      el('p', { style: 'font-size:12.5px;color:var(--ink-2)', text:
-        'ข้อมูลทั้งหมดเก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่ถูกส่งออกไปที่ใด จึงควรคัดลอกไฟล์สำรองเก็บไว้เป็นระยะ' }),
+      el('p', { style: 'font-size:12.5px;color:var(--ink-2)', text: S.mode() === 'shared'
+        ? 'ข้อมูลเก็บในที่เก็บกลางของ claude.ai — ทุกเครื่องที่เปิดหน้านี้ด้วยบัญชีเดียวกันเห็นชุดเดียวกัน การล้างหรือกู้คืนข้อมูลจึงมีผลกับทุกเครื่อง ควรคัดลอกไฟล์สำรองเก็บไว้เป็นระยะ'
+        : 'ข้อมูลทั้งหมดเก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่ถูกส่งออกไปที่ใด จึงควรคัดลอกไฟล์สำรองเก็บไว้เป็นระยะ' }),
       el('div', { class: 'btn-row' }, [
         el('button', { class: 'btn', type: 'button', text: 'คัดลอกไฟล์สำรอง (JSON)', onclick: function () {
           var json = JSON.stringify(S.get(), null, 2);
@@ -438,13 +450,21 @@
           area.select();
         } }),
         el('button', { class: 'btn', type: 'button', text: 'กู้คืนจากไฟล์ JSON', onclick: function () { restoreFlow(refresh); } }),
-        el('button', { class: 'btn danger', type: 'button', text: 'ล้างข้อมูลและเริ่มจากตัวอย่าง', onclick: function () {
+        el('button', { class: 'btn danger', type: 'button', text: 'ล้างเป็นข้อมูลว่าง', onclick: function () {
           U.confirmBox({
             title: 'ล้างข้อมูลทั้งหมด?',
-            message: 'เอกสาร ผู้ติดต่อ และสินค้าที่บันทึกไว้จะถูกแทนด้วยชุดข้อมูลตัวอย่าง',
-            detail: 'ควรคัดลอกไฟล์สำรองไว้ก่อน เพราะย้อนกลับไม่ได้',
+            message: 'เอกสาร ผู้ติดต่อ สินค้า และประวัติยื่นภาษีจะถูกลบ เหลือเฉพาะข้อมูลกิจการด้านบน',
+            detail: (S.mode() === 'shared' ? 'มีผลกับทุกเครื่องที่ใช้ร่วมกัน ' : '') + 'ควรคัดลอกไฟล์สำรองไว้ก่อน เพราะย้อนกลับไม่ได้',
             confirmLabel: 'ล้างข้อมูล', danger: true
-          }, function () { S.reset(); U.toast('เริ่มจากข้อมูลตัวอย่างใหม่แล้ว'); refresh(); });
+          }, function () { S.resetBlank(); U.toast('ล้างเป็นข้อมูลว่างแล้ว'); global.App.repaint(); });
+        } }),
+        el('button', { class: 'btn danger', type: 'button', text: 'แทนที่ด้วยข้อมูลทดลอง', onclick: function () {
+          U.confirmBox({
+            title: 'แทนที่ด้วยข้อมูลทดลอง?',
+            message: 'ข้อมูลทั้งหมดรวมถึงชื่อกิจการจะถูกแทนด้วยบริษัทสมมติสำหรับฝึกใช้',
+            detail: (S.mode() === 'shared' ? 'มีผลกับทุกเครื่องที่ใช้ร่วมกัน ' : '') + 'ควรคัดลอกไฟล์สำรองไว้ก่อน เพราะย้อนกลับไม่ได้',
+            confirmLabel: 'แทนที่ข้อมูล', danger: true
+          }, function () { S.reset(); U.toast('โหลดข้อมูลทดลองแล้ว'); global.App.repaint(); });
         } })
       ])
     ]));
@@ -462,7 +482,7 @@
         return s > 0 ? 'เพิ่มสต๊อก' : s < 0 ? 'ตัดสต๊อก' : '—';
       } },
       { head: 'สร้างต่อเป็น', value: function (r) {
-        return (S.DOC_TYPES[r].next || []).map(function (n) { return S.DOC_TYPES[n].name; }).join(', ') || '—';
+        return S.nextFor(r).map(function (n) { return S.DOC_TYPES[n].name; }).join(', ') || '—';
       } }
     ], Object.keys(S.DOC_TYPES), {}))));
   }
@@ -495,7 +515,7 @@
           try { S.replace(parsed); }
           catch (e) { U.toast(e.message, true); return; }
           global.Documents.applyStock();
-          ov.close(); U.toast('กู้คืนข้อมูลแล้ว'); refresh();
+          ov.close(); U.toast('กู้คืนข้อมูลแล้ว'); global.App.repaint();
         }
       })
     ]);

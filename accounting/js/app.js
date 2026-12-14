@@ -253,7 +253,7 @@
     paint();
   }
 
-  function paint() {
+  function paint(keepScroll) {
     var v = view(current);
     topTitle.textContent = v.title;
     topSub.textContent = subtitleFor(v.id);
@@ -278,7 +278,7 @@
     else if (v.id === 'settings') global.Masters.renderSettings(sheet, refresh);
 
     updateTallies();
-    try { global.scrollTo(0, 0); } catch (e) { /* ignore */ }
+    if (keepScroll !== true) { try { global.scrollTo(0, 0); } catch (e) { /* ignore */ } }
   }
 
   function subtitleFor(id) {
@@ -319,11 +319,11 @@
   }
 
   /* ------------------------------------------------------------------- boot */
-  function boot() {
+  function startApp() {
+    clearGate();
+    if (sheet) { renderOrg(); paint(); return; }
     S.load();
     global.Documents.applyStock();
-
-    var org = S.get().org;
 
     railNav = el('nav', { class: 'rail-nav', 'aria-label': 'เมนูหลัก' });
     var lastGroup = null;
@@ -347,23 +347,25 @@
       try { global.localStorage.setItem('fadr.theme', nowDark ? 'light' : 'dark'); } catch (e) { /* optional */ }
     });
 
+    railOrg = el('div', { class: 'rail-org' });
+    syncChip = el('span', { class: 'chip neutral sync-chip', role: 'status' });
+    renderOrg();
+    renderSync(S.status());
+    S.on('status', renderSync);
+    S.on('change', onRemoteChange);
+
     var rail = el('aside', { class: 'rail' }, [
       el('div', { class: 'rail-head' }, [
         el('div', { class: 'rail-mark' }, [
           el('span', { class: 'glyph', text: 'บช' }),
           el('span', null, ['ทะเบียนเอกสาร', el('br'), 'บัญชีโรงงาน'])
         ]),
-        el('div', { class: 'rail-org' }, [
-          el('strong', { text: org.name }),
-          'เลขผู้เสียภาษี ' + org.taxId,
-          el('br'),
-          org.vatRegistered ? 'จด VAT · อัตรา ' + vatRate() + '%' : 'ไม่ได้จด VAT'
-        ])
+        railOrg
       ]),
       railNav,
       el('div', { class: 'rail-foot' }, [
         themeBtn,
-        el('span', { style: 'font-size:11px;color:var(--ink-3)', text: 'ข้อมูลเก็บในเครื่องนี้' })
+        syncChip
       ])
     ]);
 
@@ -388,11 +390,6 @@
     document.body.appendChild(el('a', { class: 'skip', href: '#work', text: 'ข้ามไปเนื้อหาหลัก' }));
     document.body.appendChild(el('div', { class: 'app' }, [rail, work]));
 
-    try {
-      var savedTheme = global.localStorage.getItem('fadr.theme');
-      if (savedTheme === 'dark' || savedTheme === 'light') document.documentElement.setAttribute('data-theme', savedTheme);
-    } catch (e) { /* optional */ }
-
     var hash = String(global.location.hash || '').replace('#', '');
     current = view(hash).id;
     paint();
@@ -401,10 +398,173 @@
       var id = String(global.location.hash || '').replace('#', '');
       if (id && id !== current) { current = view(id).id; paint(); }
     });
+    sheet.addEventListener('focusout', function () { setTimeout(flushPendingRepaint, 0); });
   }
+
+  /* --------------------------------------------------- shared-store chrome */
+  var railOrg = null, syncChip = null, pendingRepaint = false, gate = null;
+
+  function renderOrg() {
+    if (!railOrg) return;
+    var org = S.get().org || {};
+    clear(railOrg);
+    U.append(railOrg, [
+      el('strong', { text: org.name || 'ยังไม่ได้ตั้งชื่อกิจการ' }),
+      'เลขผู้เสียภาษี ' + (org.taxId || '—'),
+      el('br'),
+      org.vatRegistered ? 'จด VAT · อัตรา ' + vatRate() + '%' : 'ไม่ได้จด VAT'
+    ]);
+  }
+
+  var SYNC_TEXT = {
+    local:      ['neutral',  'เก็บในเครื่องนี้เท่านั้น'],
+    connecting: ['neutral',  'กำลังเชื่อมต่อ…'],
+    synced:     ['good',     'ที่เก็บกลาง · บันทึกแล้ว'],
+    saving:     ['info',     'กำลังบันทึก…'],
+    error:      ['critical', 'บันทึกไม่สำเร็จ · จะลองใหม่'],
+    offline:    ['warning',  'การเชื่อมต่อหลุด']
+  };
+  function renderSync(st) {
+    if (!syncChip) return;
+    var t = SYNC_TEXT[st] || SYNC_TEXT.local;
+    syncChip.className = 'chip sync-chip ' + t[0];
+    clear(syncChip);
+    U.append(syncChip, [el('span', { class: 'dot' }), t[1]]);
+    syncChip.title = st === 'local'
+      ? 'เปิดจากไฟล์ในเครื่อง ข้อมูลไม่ถูกแชร์กับเครื่องอื่น'
+      : 'ข้อมูลเก็บในที่เก็บกลางของ claude.ai ทุกเครื่องที่เปิดด้วยบัญชีเดียวกันเห็นชุดเดียวกัน';
+  }
+
+  /* Another machine saved something. Repaint unless the person is in the
+     middle of typing or has a form open; then wait until they are done. */
+  function busy() {
+    if (document.querySelector('.scrim')) return true;
+    var a = document.activeElement;
+    return !!(a && sheet && sheet.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  }
+  function onRemoteChange() {
+    global.Documents.applyStock();
+    pendingRepaint = true;
+    flushPendingRepaint();
+  }
+  function flushPendingRepaint() {
+    if (!pendingRepaint || !sheet || busy()) return;
+    pendingRepaint = false;
+    renderOrg();
+    paint(true);
+  }
+
+  /* ------------------------------------------------- gate / first-run setup */
+  function clearGate() { if (gate && gate.parentNode) gate.parentNode.removeChild(gate); gate = null; }
+
+  function showGate(children) {
+    clearGate();
+    gate = el('div', { class: 'gate' }, el('div', { class: 'gate-card' }, [
+      el('div', { class: 'rail-mark' }, [
+        el('span', { class: 'glyph', text: 'บช' }),
+        el('span', null, ['ทะเบียนเอกสาร', el('br'), 'บัญชีโรงงาน'])
+      ])
+    ].concat(children)));
+    document.body.appendChild(gate);
+    return gate;
+  }
+
+  function gateMessage(text, extra) {
+    showGate([el('p', { class: 'gate-msg', role: 'status', text: text })].concat(extra || []));
+  }
+
+  function localFallbackButton() {
+    return el('button', { class: 'btn', type: 'button', text: 'เปิดแบบเก็บข้อมูลในเครื่องนี้แทน', onclick: startApp });
+  }
+
+  function showSetup() {
+    var f = {
+      name: el('input', { type: 'text', id: 'su-name', autocomplete: 'organization', placeholder: 'เช่น บริษัท … จำกัด' }),
+      taxId: el('input', { type: 'text', id: 'su-tax', inputmode: 'numeric', maxlength: '17', placeholder: '13 หลัก' }),
+      branch: el('input', { type: 'text', id: 'su-branch', value: 'สำนักงานใหญ่' }),
+      phone: el('input', { type: 'text', id: 'su-phone' }),
+      address: el('textarea', { id: 'su-addr', rows: '2' }),
+      vat: el('input', { type: 'checkbox', checked: true })
+    };
+    var note = el('div', { class: 'gate-note', role: 'status' });
+    function checkTax() {
+      var v = f.taxId.value.replace(/[^0-9]/g, '');
+      note.textContent = v && !C.taxIdValid(v) ? 'เลขผู้เสียภาษีดูไม่ถูกต้อง (ตรวจหลักสุดท้ายไม่ผ่าน) ตรวจอีกครั้ง หรือแก้ภายหลังในหน้าตั้งค่า' : '';
+    }
+    f.taxId.addEventListener('input', checkTax);
+
+    var startBtn = el('button', { class: 'btn primary', type: 'button', text: 'เริ่มใช้งานจริง (ข้อมูลว่าง)' });
+    startBtn.addEventListener('click', function () {
+      var name = f.name.value.trim();
+      if (!name) { note.textContent = 'ใส่ชื่อกิจการก่อน — ชื่อนี้จะขึ้นหัวเอกสารทุกใบ'; f.name.focus(); return; }
+      S.start(S.blank({
+        name: name, taxId: f.taxId.value.replace(/[^0-9]/g, ''), branch: f.branch.value.trim(),
+        phone: f.phone.value.trim(), address: f.address.value.trim(), vatRegistered: f.vat.checked
+      }));
+      startApp();
+      U.toast('สร้างสมุดเอกสารของ ' + name + ' แล้ว');
+    });
+    var demoBtn = el('button', { class: 'btn', type: 'button', text: 'โหลดข้อมูลทดลองไว้ฝึกใช้' });
+    demoBtn.addEventListener('click', function () {
+      S.reset(); startApp();
+      U.toast('โหลดข้อมูลทดลองแล้ว — ล้างเป็นข้อมูลว่างได้ที่หน้าตั้งค่า');
+    });
+
+    showGate([
+      el('h1', { class: 'gate-title', text: 'เริ่มใช้งาน' }),
+      el('p', { class: 'gate-msg', text: 'ข้อมูลจะเก็บในที่เก็บกลาง ทุกเครื่องที่เปิดหน้านี้ด้วยบัญชี Claude เดียวกันจะเห็นเอกสารชุดเดียวกัน' }),
+      el('div', { class: 'form-grid' }, [
+        U.field('ชื่อกิจการ (ขึ้นหัวเอกสาร)', f.name),
+        U.field('เลขประจำตัวผู้เสียภาษี', f.taxId),
+        U.field('สำนักงานใหญ่ / สาขา', f.branch),
+        U.field('โทรศัพท์', f.phone)
+      ]),
+      el('div', { style: 'margin-top:10px' }, U.field('ที่อยู่', f.address)),
+      el('label', { class: 'check', style: 'margin-top:10px' }, [f.vat, 'จดทะเบียนภาษีมูลค่าเพิ่มแล้ว']),
+      el('p', { class: 'gate-hint', text: 'ค่าเริ่มต้น: ภาษีขายเกิดตอนรับเงิน (ใบเสนอราคา → ใบวางบิล → ใบกำกับภาษี/ใบเสร็จ) · เครดิตลูกค้า 30 วัน · แก้ได้ที่หน้าตั้งค่า' }),
+      note,
+      el('div', { class: 'btn-row', style: 'margin-top:14px' }, [startBtn, demoBtn])
+    ]);
+    f.name.focus();
+  }
+
+  function boot() {
+    try {
+      var savedTheme = global.localStorage.getItem('fadr.theme');
+      if (savedTheme === 'dark' || savedTheme === 'light') document.documentElement.setAttribute('data-theme', savedTheme);
+    } catch (e) { /* optional */ }
+
+    /* Opened from a file: no shared store, keep the localStorage behaviour. */
+    if (!global.claude || typeof global.claude.use !== 'function') { startApp(); return; }
+
+    gateMessage('กำลังเชื่อมต่อที่เก็บกลาง…');
+    var settled = false;
+    var slow = setTimeout(function () {
+      if (settled) return;
+      gateMessage('ยังเชื่อมต่อที่เก็บกลางไม่ได้ ตรวจอินเทอร์เน็ตและการลงชื่อเข้าใช้ claude.ai ระบบจะลองต่อเอง');
+    }, 12000);
+
+    global.claude.use('db').then(function (db) { return db; }, function () { return null; }).then(function (db) {
+      if (!db) {
+        settled = true; clearTimeout(slow);
+        gateMessage('ใช้ที่เก็บกลางไม่ได้ในหน้านี้ (ต้องลงชื่อเข้าใช้ claude.ai) — ถ้าเปิดแบบเก็บในเครื่อง ข้อมูลจะไม่ถูกแชร์กับเครื่องอื่น',
+          [el('div', { class: 'btn-row' }, localFallbackButton())]);
+        return;
+      }
+      S.connect(db, function (info) {
+        settled = true; clearTimeout(slow);
+        if (info.empty) showSetup(); else startApp();
+      });
+    });
+  }
+
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  global.App = { go: go, repaint: function () { paint(); } };
+  global.App = {
+    go: go,
+    repaint: function () { renderOrg(); paint(); },
+    afterOverlay: function () { setTimeout(flushPendingRepaint, 0); }
+  };
 })(window);

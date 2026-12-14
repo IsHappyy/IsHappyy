@@ -61,8 +61,23 @@ store.js → calc.js → ui.js → documents.js → masters.js → tax.js → re
     (sale/purchase/expense/production), `vat` (`output`/`output-neg`/`input`/`none`),
     `stock` (−1/0/+1), `next[]` (เอกสารต่อเนื่องที่ออกต่อได้) และ `party`
     **เพิ่มชนิดเอกสารใหม่ = เพิ่มรายการใน `DOC_TYPES` เท่านั้น** ส่วนอื่นอ่านค่าจากตารางนี้
-  - เก็บข้อมูลใน `localStorage` คีย์ **`fadr.v1`** (ธีมเก็บแยกที่ `fadr.theme`)
-    ถ้า localStorage ใช้ไม่ได้ จะ fallback เป็น in-memory โดยไม่ error
+  - **ที่เก็บข้อมูลมีสองแบบ** หลัง API เดียวกัน (`get`/`save`/`upsert`/`remove` แบบ synchronous):
+    - เปิดผ่าน claude.ai (มี `window.claude.use`) → **ที่เก็บกลาง** (artifact `db`) ทุกเครื่องที่ใช้บัญชีเดียวกัน
+      เห็นข้อมูลชุดเดียวกัน แต่ละแถวเป็นเอกสาร db หนึ่งตัว (`docs/<id>`, `contacts/<id>`, `items/<id>`,
+      `costCenters/<id>`, `accounts/<id>`, `vatFilings/<id>`) ส่วน `org`/`settings`/`counters` อยู่ที่
+      `config/org`, `config/settings`, `config/meta`
+    - `save()` ไม่เขียนทั้งก้อน แต่เทียบทุกแถวกับสิ่งที่ db ยืนยันล่าสุด (`synced`) แล้วเขียนเฉพาะที่ต่าง
+      (หน่วง 400 ms) จึงแก้ state ตรง ๆ แล้วเรียก `S.save()` ได้เหมือนเดิม ฟิลด์ที่คำนวณได้
+      (`items.stockQty`) ไม่ถูกเก็บ — ถ้าเพิ่มฟิลด์คำนวณใหม่ให้ตัดออกใน `stored()`
+    - อีกเครื่องแก้ข้อมูล → `Store.on('change')` → `app.js` วาดหน้าใหม่ (รอถ้ามีฟอร์มเปิดหรือกำลังพิมพ์)
+    - db ว่าง → หน้าเริ่มใช้งานให้เลือก "ข้อมูลว่าง + ชื่อบริษัทจริง" (`Store.blank`) หรือ "ข้อมูลทดลอง" (`seed`)
+      ห้ามเขียนข้อมูลตั้งต้นเองตอนโหลด
+    - เปิดจากไฟล์ (`file://`) → `localStorage` คีย์ **`fadr.v1`** เหมือนเดิม (ธีมเก็บแยกที่ `fadr.theme`)
+      ถ้า localStorage ใช้ไม่ได้ จะ fallback เป็น in-memory โดยไม่ error
+  - ค่าตั้งต้น (`defaultSettings`): `taxPoint: 'payment'` (ภาษีขายเกิดตอนรับเงิน — ตัดใบส่งของ/ใบกำกับ
+    ออกจากเอกสารต่อเนื่องของใบเสนอราคา ผ่าน `Store.nextFor()`), `creditDays: 30`
+  - artifact หลัก slug `4c036956-9642-43e9-8dc7-89994bdf27d2` ประกาศ capability `db`
+    (rules: read/write = `interact`)
 - **`calc.js`** — ฟังก์ชันล้วน ไม่แตะ DOM: `totals()` (VAT รวมใน/แยกนอก), `whtAmount()`
   (คิดจากฐานก่อน VAT เสมอ), `bahtText()`, วันที่ พ.ศ. (`thaiDate`), `claimDeadline()`
   (สิทธิ์ภาษีซื้อ 6 เดือน), `nextDocNo()` (เลขที่รูปแบบ `XX` + ปีเดือน พ.ศ. + ลำดับ 4 หลัก)
