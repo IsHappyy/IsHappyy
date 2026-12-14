@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ทดลองถ่ายบิลเข้าระบบ</title>
+<meta name="claude:search" content="หน้าทดลองบันทึกบิลซื้อและค่าใช้จ่ายของโรงงานจากรูปถ่าย: ถ่ายหรือเลือกรูปบิล ให้ Claude อ่านผู้ขาย เลขผู้เสียภาษี เลขที่ วันที่ รายการ VAT และยอดรวมมากรอกฟอร์ม ผู้ใช้ตรวจแก้แล้วบันทึกลงที่เก็บกลางที่หลายเครื่องเห็นตรงกัน มีตัวตรวจยอด ตรวจเลขภาษี และเตือนบิลซ้ำ คล้ายฟีเจอร์สแกนใบเสร็จ (OCR) ของโปรแกรมบัญชีออนไลน์">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#070f26);--band:#0b1f4b;--panel:light-dark(#ffffff,#0d1a3d);--soft:light-dark(#f3f5fa,#122249);
+--line:light-dark(#d5dae6,#263a6b);--ink:light-dark(#0e1424,#eef1fa);--ink2:light-dark(#4a5470,#a9b3cf);
+--acc:light-dark(#e0115f,#ff5c97);--ok:light-dark(#0a7a45,#4fd18b);--warn:light-dark(#9a5200,#f4b04a);--bad:light-dark(#b3122e,#ff7a8a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display","IBM Plex Sans Thai",sans-serif;line-height:1.1;margin:0}
+.scroll{overflow-x:auto}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+header{background:var(--band);color:#fff;padding:26px 0 22px}
+header h1{font-size:clamp(28px,4.6vw,44px)}
+header p{margin:8px 0 14px;max-width:68ch;color:#cfd6ea;font-size:15.5px}
+.stat{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 11px;font-size:13px;background:rgba(255,255,255,.1);color:#e6eaf5}
+.chip i{width:8px;height:8px;border-radius:50%;background:#8a93ad;flex:none}
+.chip.on i{background:#3ddc84}.chip.off i{background:#ff5c7a}
+.dev{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#cfd6ea}
+.dev input{width:150px;min-height:32px;font-size:14px;padding:3px 8px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:6px}
+main.grid{display:grid;gap:18px;margin-top:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main.grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.panel h2{font-size:20px;margin-bottom:10px}
+.pick{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.dark{background:var(--band);border-color:var(--band);color:#fff}
+.btn.sm{min-height:36px;padding:4px 12px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.thumb:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hint{color:var(--ink2);font-size:14px;margin:8px 0 0}
+.queue{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px}
+.thumb{flex:none;width:76px;border:2px solid var(--line);border-radius:8px;padding:0;background:var(--soft);cursor:pointer;color:var(--ink);font:inherit}
+.thumb img{display:block;width:100%;height:76px;object-fit:cover;border-radius:6px 6px 0 0}
+.thumb span{display:block;font-size:11.5px;padding:2px 0 3px;text-align:center}
+.thumb.cur{border-color:var(--acc)}
+.thumb .s-read{color:var(--ok)}.thumb .s-saved{color:var(--ink2)}.thumb .s-error{color:var(--bad)}.thumb .s-reading{color:var(--acc)}
+.view{margin:10px 0 0;background:var(--soft);border-radius:8px;min-height:220px;display:grid;place-items:center;overflow:hidden}
+.view img{max-width:100%;max-height:62vh;display:block;cursor:zoom-in}
+.view.zoom img{max-height:none;cursor:zoom-out}
+.view p{color:var(--ink2);padding:24px;text-align:center;margin:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.msg{margin-top:10px;font-size:14.5px;border-radius:8px;padding:9px 12px;background:var(--soft)}
+.msg.bad{color:var(--bad)}
+.fgrid{display:grid;gap:10px 12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.fgrid .w2{grid-column:span 2}
+@media(max-width:420px){.fgrid .w2{grid-column:auto}}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:13.5px;color:var(--ink2)}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-height:42px;width:100%}
+textarea{min-height:64px;resize:vertical}
+label.ck{display:flex;gap:8px;align-items:center;font-size:15px;min-height:42px}
+label.ck input{width:20px;min-height:20px;flex:none}
+fieldset{border:0;padding:0;margin:14px 0 0}
+legend{font-family:"Red Hat Display","IBM Plex Sans Thai",sans-serif;font-weight:700;font-size:16px;margin-bottom:8px;padding:0}
+table{border-collapse:collapse;width:100%}
+th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--ink2);font-weight:500}
+td.r,th.r{text-align:right}
+.lines td input{min-height:38px;padding:5px 7px}
+.lines .q{width:72px}.lines .u{width:70px}.lines .p{width:110px}
+.x{border:0;background:none;color:var(--ink2);font-size:20px;width:36px;height:36px;cursor:pointer;border-radius:6px}
+.x:hover{color:var(--bad);background:var(--soft)}
+.checks{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:4px;font-size:14.5px}
+.checks li::before{display:inline-block;width:1.4em;font-weight:700}
+.checks .ok{color:var(--ok)}.checks .ok::before{content:"✓"}
+.checks .warn{color:var(--warn)}.checks .warn::before{content:"!"}
+.unclear{margin-top:10px;font-size:14.5px;border-left:3px solid var(--warn);padding:4px 10px;color:var(--ink)}
+.dup{margin-top:12px;border:2px solid var(--bad);border-radius:8px;padding:10px 12px;font-size:14.5px}
+.dup b{color:var(--bad)}
+.save{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.big{font-family:"Red Hat Display","IBM Plex Sans Thai",sans-serif;font-size:26px;font-weight:700}
+.big small{font:500 13px "IBM Plex Sans Thai",sans-serif;color:var(--ink2);margin-left:6px}
+section.saved{margin:26px auto 40px}
+.shead{display:flex;flex-wrap:wrap;gap:10px;align-items:end;justify-content:space-between;margin-bottom:10px}
+.shead h2{font-size:24px}
+.shead .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.shead input{width:200px}.shead select{width:auto}
+.sum{display:flex;flex-wrap:wrap;gap:22px;margin:4px 0 10px;font-size:14.5px;color:var(--ink2)}
+.sum b{color:var(--ink);font-size:18px;font-family:"Red Hat Display","IBM Plex Sans Thai",sans-serif}
+.sum b.acc{color:var(--acc)}
+.list img{width:44px;height:44px;object-fit:cover;border-radius:6px;display:block;cursor:pointer;border:1px solid var(--line)}
+.list .ph{width:44px;height:44px;border-radius:6px;background:var(--soft)}
+.tag{font-size:12px;border-radius:999px;padding:1px 8px;background:var(--soft);white-space:nowrap}
+.tag.ti{background:light-dark(#fde3ee,#3a1530);color:var(--acc)}
+.empty{padding:22px;text-align:center;color:var(--ink2);background:var(--soft);border-radius:8px}
+.dlg{position:fixed;inset:0;background:rgba(5,10,25,.6);display:grid;place-items:center;padding:16px;z-index:20}
+.dlg[hidden]{display:none}
+.dlg .box{background:var(--panel);color:var(--ink);border-radius:12px;max-width:760px;width:100%;max-height:90vh;overflow:auto;padding:18px}
+.dlg .box img{max-width:100%;border-radius:8px;display:block;margin:10px 0}
+.dlg pre{white-space:pre-wrap;font-size:13px;background:var(--soft);padding:10px;border-radius:8px;max-height:40vh;overflow:auto}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--band);color:#fff;padding:10px 18px;border-radius:8px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30}
+.toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--ink2)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>ถ่ายบิล แล้วให้ระบบกรอกให้</h1>
+    <p>ตัวทดลองของทะเบียนเอกสารบัญชีโรงงาน: ถ่ายรูปบิลซื้อหรือค่าใช้จ่าย Claude อ่านแล้วกรอกฟอร์มให้ ตรวจแก้แล้วกดบันทึก ข้อมูลเก็บไว้กลาง เปิดจากเครื่องไหนก็เห็นตรงกัน ใบจริงยังส่งสำนักงานบัญชีตามปกติ</p>
+    <div class="stat">
+      <span class="chip" id="c-read"><i></i>Claude อ่านรูป: กำลังเชื่อมต่อ</span>
+      <span class="chip" id="c-db"><i></i>ที่เก็บกลาง: กำลังเชื่อมต่อ</span>
+      <span class="chip" id="c-img"><i></i>เก็บรูปบิล: กำลังเชื่อมต่อ</span>
+      <label class="dev">ชื่อเครื่องนี้ <input id="dev" placeholder="เช่น คอมออฟฟิศ" maxlength="30"></label>
+    </div>
+  </div>
+</header>
+
+<main class="wrap grid">
+  <section class="panel">
+    <h2>1. รูปบิล</h2>
+    <div class="pick">
+      <label class="btn pri" for="cam">ถ่ายรูปบิล</label>
+      <input id="cam" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
+      <label class="btn" for="pickf">เลือกรูปจากเครื่อง</label>
+      <input id="pickf" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+    </div>
+    <p class="hint">ถ่ายให้เห็นทั้งใบ ตัวหนังสือชัด ไม่มีเงาบัง เลือกได้หลายรูปพร้อมกัน แล้วไล่อ่านทีละใบ</p>
+    <div class="queue" id="queue" aria-label="คิวรูปบิล"></div>
+    <figure class="view" id="view"><p>ยังไม่มีรูป กด "ถ่ายรูปบิล" หรือ "เลือกรูปจากเครื่อง"</p></figure>
+    <div class="acts" id="acts"></div>
+    <div id="rmsg"></div>
+  </section>
+
+  <section class="panel">
+    <h2>2. ตรวจข้อมูลแล้วบันทึก</h2>
+    <form id="form" autocomplete="off">
+      <div class="fgrid">
+        <label class="f">ชนิดเอกสาร<select data-k="kind"><option value="GRN">ใบรับสินค้า/วัตถุดิบ</option><option value="EXP">เอกสารค่าใช้จ่าย</option></select></label>
+        <label class="f">หมวด<select data-k="category" id="cat"></select></label>
+        <label class="ck" style="align-self:end"><input type="checkbox" data-k="isTaxInvoice">เป็นใบกำกับภาษีเต็มรูป (ใช้ขอคืนภาษีซื้อได้)</label>
+      </div>
+      <fieldset>
+        <legend>ผู้ขาย</legend>
+        <div class="fgrid">
+          <label class="f w2">ชื่อผู้ขาย<input data-k="vendorName"></label>
+          <label class="f">เลขผู้เสียภาษี<input data-k="vendorTaxId" inputmode="numeric"></label>
+          <label class="f">สำนักงานใหญ่/สาขา<input data-k="vendorBranch"></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>เอกสาร</legend>
+        <div class="fgrid">
+          <label class="f">เลขที่เอกสาร<input data-k="docNo"></label>
+          <label class="f">วันที่ (ค.ศ. ในช่อง แสดง พ.ศ. ด้านล่าง)<input type="date" data-k="date"><span id="dateBE"></span></label>
+          <label class="f">ราคาในรายการ<select data-k="priceIncludesVat"><option value="false">ไม่รวม VAT</option><option value="true">รวม VAT แล้ว</option></select></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>รายการ</legend>
+        <div class="scroll">
+          <table class="lines">
+            <thead><tr><th>รายการ</th><th class="r">จำนวน</th><th>หน่วย</th><th class="r">ราคา/หน่วย</th><th class="r">จำนวนเงิน</th><th></th></tr></thead>
+            <tbody id="lines"></tbody>
+          </table>
+        </div>
+        <button type="button" class="btn sm" id="addLine" style="margin-top:8px">+ เพิ่มรายการ</button>
+      </fieldset>
+      <fieldset>
+        <legend>ยอดเงิน</legend>
+        <div class="fgrid">
+          <label class="f">ส่วนลด<input data-k="discount" inputmode="decimal"></label>
+          <label class="f">ก่อน VAT<input data-k="subtotal" inputmode="decimal"></label>
+          <label class="f">VAT<input data-k="vat" inputmode="decimal"></label>
+          <label class="f">ยอดรวมทั้งสิ้น<input data-k="total" inputmode="decimal"></label>
+          <label class="f">หัก ณ ที่จ่าย (ถ้ามี)<input data-k="wht" inputmode="decimal"></label>
+        </div>
+        <ul class="checks" id="checks"></ul>
+      </fieldset>
+      <label class="f" style="margin-top:12px">หมายเหตุ<textarea data-k="note" placeholder="เช่น ซื้อให้งานลูกค้ารายไหน"></textarea></label>
+      <div id="unclear"></div>
+      <div id="dup"></div>
+      <div class="save">
+        <div class="big" id="bigTotal">0.00<small>บาท</small></div>
+        <button type="submit" class="btn dark" id="saveBtn" disabled>บันทึกบิลนี้</button>
+      </div>
+    </form>
+  </section>
+</main>
+
+<section class="wrap saved">
+  <div class="shead">
+    <h2>บิลที่บันทึกแล้ว</h2>
+    <div class="tools">
+      <input id="q" type="search" placeholder="ค้นผู้ขาย เลขที่ หมวด" aria-label="ค้นหาบิล">
+      <select id="month" aria-label="เดือน"></select>
+      <button type="button" class="btn sm" id="copyBtn">คัดลอกเป็น JSON</button>
+    </div>
+  </div>
+  <div class="sum" id="sum"></div>
+  <div id="list"><div class="empty">กำลังโหลดบิลที่บันทึกไว้…</div></div>
+</section>
+
+<div class="dlg" id="dlg" hidden><div class="box" role="dialog" aria-modal="true" id="dlgBox"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseFloat(String(v ?? '').replace(/[, ]/g, '')); return isFinite(n) ? n : 0; };
+const r2 = n => Math.round(n * 100) / 100;
+const money = n => num(n).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const TM = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const thDate = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? `${+m[3]} ${TM[m[2] - 1]} ${+m[1] + 543}` : '—'; };
+const thMonth = key => { const m = /^(\d{4})-(\d{2})/.exec(key || ''); return m ? `${TM[m[2] - 1]} ${+m[1] + 543}` : ''; };
+const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const CATS = ['วัตถุดิบ/วัสดุผลิต', 'เครื่องมือตัด/อะไหล่', 'วัสดุสิ้นเปลือง', 'ค่าขนส่ง', 'ค่าน้ำมัน', 'ค่าไฟ/ค่าน้ำ', 'ค่าซ่อมบำรุง', 'ค่าจ้าง/บริการ', 'ค่าเช่า', 'อุปกรณ์สำนักงาน', 'อื่น ๆ'];
+const KINDS = { GRN: 'ใบรับสินค้า', EXP: 'ค่าใช้จ่าย' };
+
+let sample = null, imgOK = false, db = null, assets = null;
+let rows = [], loaded = false, queue = [], cur = -1, busy = null, dupForced = false;
+
+/* --- this device's name, remembered only in this browser ------------ */
+let device = '';
+try { device = localStorage.getItem('scanbill.device') || ''; } catch (e) {}
+$('#dev').value = device;
+$('#dev').addEventListener('change', e => { device = e.target.value.trim(); try { localStorage.setItem('scanbill.device', device); } catch (x) {} });
+
+$('#cat').innerHTML = CATS.map(c => `<option>${esc(c)}</option>`).join('');
+
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2600); }
+function chip(id, on, text) { const el = $(id); el.className = 'chip ' + (on ? 'on' : 'off'); el.lastChild.textContent = text; }
+
+function blank() {
+  return { kind: 'GRN', category: CATS[0], isTaxInvoice: false, vendorName: '', vendorTaxId: '', vendorBranch: '', docNo: '', date: '', priceIncludesVat: false,
+    lines: [{ name: '', qty: 1, unit: '', unitPrice: 0, amount: 0 }], discount: 0, subtotal: 0, vat: 0, total: 0, wht: 0, note: '', unclear: '' };
+}
+
+/* --- Claude's answer, coerced into the form's shape ------------------- */
+function normalize(d) {
+  const b = blank();
+  if (!d || typeof d !== 'object') return b;
+  const s = v => (v == null ? '' : String(v)).trim();
+  b.kind = d.kind === 'EXP' ? 'EXP' : 'GRN';
+  b.category = CATS.includes(d.category) ? d.category : 'อื่น ๆ';
+  b.isTaxInvoice = d.isTaxInvoice === true;
+  b.vendorName = s(d.vendorName); b.vendorTaxId = s(d.vendorTaxId).replace(/\D/g, ''); b.vendorBranch = s(d.vendorBranch);
+  b.docNo = s(d.docNo); b.date = /^\d{4}-\d{2}-\d{2}$/.test(s(d.date)) ? s(d.date) : '';
+  b.priceIncludesVat = d.priceIncludesVat === true;
+  const ls = Array.isArray(d.lines) ? d.lines.slice(0, 60) : [];
+  b.lines = ls.length ? ls.map(l => ({ name: s(l && l.name), qty: num(l && l.qty), unit: s(l && l.unit), unitPrice: num(l && l.unitPrice), amount: num(l && l.amount) })) : b.lines;
+  ['discount', 'subtotal', 'vat', 'total', 'wht'].forEach(k => b[k] = r2(num(d[k])));
+  b.unclear = s(d.unclear);
+  if (d.confidence === 'low') b.unclear = ('อ่านได้ไม่มั่นใจ ตรวจทุกช่องอีกครั้ง. ' + b.unclear).trim();
+  return b;
+}
+
+const PROMPT = `You are reading a photo of a paper bill that a small Thai factory received from a supplier: a receipt, invoice, delivery note or tax invoice. Read it carefully and reply with only one JSON object, no other text, in exactly this shape:
+{"isTaxInvoice": false, "vendorName": "", "vendorTaxId": "", "vendorBranch": "", "docNo": "", "date": "YYYY-MM-DD", "priceIncludesVat": false, "lines": [{"name": "", "qty": 0, "unit": "", "unitPrice": 0, "amount": 0}], "discount": 0, "subtotal": 0, "vat": 0, "total": 0, "wht": 0, "category": "", "kind": "GRN", "confidence": "high", "unclear": ""}
+Rules:
+- Thai documents usually print the year in the Buddhist era (พ.ศ.). Convert it to the Gregorian year by subtracting 543 (2569 becomes 2026). A two-digit year such as 69 means 2569.
+- isTaxInvoice is true only when the paper is titled ใบกำกับภาษี (alone or combined, such as ใบกำกับภาษี/ใบเสร็จรับเงิน) and shows the seller's 13-digit tax ID. An abbreviated tax invoice (ใบกำกับภาษีอย่างย่อ), a cash bill (บิลเงินสด) or a plain receipt is false.
+- vendorName is the seller, not the buyer. vendorBranch is สำนักงานใหญ่ or the branch as printed, else "".
+- lines: every item row. amount is the row total as printed.
+- subtotal is the amount before VAT after any discount; vat is the VAT amount (0 if none is shown); total is the grand total before any withholding tax; wht is withholding tax printed on the paper, else 0. priceIncludesVat is true when the item prices already include VAT.
+- All money and quantities are plain JSON numbers: no commas, no currency.
+- category must be exactly one of: ${CATS.join(', ')}.
+- kind is "GRN" for raw material, steel, parts or goods bought for production or stock; otherwise "EXP".
+- Keep names and item text in Thai exactly as printed. Use "" for anything not on the paper; never guess a tax ID or a document number.
+- confidence is "high", "medium" or "low". unclear is a short note in Thai listing anything hard to read or uncertain, or "" when everything is clear.`;
+
+/* --- photos ------------------------------------------------------------ */
+async function shrink(file) {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    if (bmp.close) bmp.close();
+    const out = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+    return out || null;
+  } catch (e) { return null; }
+}
+
+async function addFiles(list) {
+  const files = Array.from(list || []);
+  if (!files.length) return;
+  for (const f of files) {
+    const blob = await shrink(f);
+    const it = { id: 'q' + Math.random().toString(36).slice(2, 9), blob, url: blob ? URL.createObjectURL(blob) : '', status: blob ? 'new' : 'error',
+      err: blob ? '' : 'เปิดรูปนี้ไม่ได้ ถ้าเป็นไฟล์ HEIC จาก iPhone ให้ตั้งกล้องเป็น "เข้ากันได้มากที่สุด" (JPEG) แล้วถ่ายใหม่', data: blank() };
+    queue.push(it);
+  }
+  select(queue.length - files.length);
+}
+$('#cam').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+$('#pickf').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+
+const STATUS = { new: 'ยังไม่อ่าน', reading: 'กำลังอ่าน', read: 'อ่านแล้ว', saved: 'บันทึกแล้ว', error: 'มีปัญหา' };
+function renderQueue() {
+  $('#queue').innerHTML = queue.map((it, i) =>
+    `<button type="button" class="thumb${i === cur ? ' cur' : ''}" data-i="${i}" aria-label="รูปที่ ${i + 1} ${STATUS[it.status]}">` +
+    (it.url ? `<img src="${esc(it.url)}" alt="">` : `<div style="height:76px"></div>`) +
+    `<span class="s-${it.status}">${STATUS[it.status]}</span></button>`).join('');
+}
+$('#queue').addEventListener('click', e => { const b = e.target.closest('.thumb'); if (b) select(+b.dataset.i); });
+
+function renderView() {
+  const it = queue[cur], v = $('#view'), acts = $('#acts'), msg = $('#rmsg');
+  v.classList.remove('zoom');
+  if (!it) { v.innerHTML = '<p>ยังไม่มีรูป กด "ถ่ายรูปบิล" หรือ "เลือกรูปจากเครื่อง"</p>'; acts.innerHTML = ''; msg.innerHTML = ''; return; }
+  v.innerHTML = it.url ? `<img src="${esc(it.url)}" alt="รูปบิลที่เลือก (แตะเพื่อขยาย)">` : '<p>ไม่มีรูป</p>';
+  const reading = it.status === 'reading';
+  let a = '';
+  if (reading) a += `<button type="button" class="btn" id="stopBtn">หยุดอ่าน</button>`;
+  else if (it.blob && it.status !== 'saved') a += `<button type="button" class="btn pri" id="readBtn"${sample && imgOK && !busy ? '' : ' disabled'}>${it.status === 'read' ? 'อ่านใหม่อีกครั้ง' : 'ให้ Claude อ่านบิลนี้'}</button>`;
+  a += `<button type="button" class="btn" id="dropBtn"${reading ? ' disabled' : ''}>เอาออกจากคิว</button>`;
+  acts.innerHTML = a;
+  let m = '';
+  if (reading) m = 'กำลังอ่าน… ปกติใช้ 10–60 วินาที ครั้งแรกจะมีหน้าต่างขออนุญาตให้หน้านี้ใช้ Claude';
+  else if (it.status === 'error' && it.err) m = `<span class="bad">${esc(it.err)}</span>`;
+  else if (!sample || !imgOK) m = 'ตอนนี้ยังอ่านรูปไม่ได้ในหน้านี้ กรอกเองในฟอร์มแล้วบันทึกได้';
+  msg.innerHTML = m ? `<div class="msg${it.status === 'error' ? ' bad' : ''}">${m}</div>` : '';
+}
+$('#view').addEventListener('click', e => { if (e.target.tagName === 'IMG') e.currentTarget.classList.toggle('zoom'); });
+$('#acts').addEventListener('click', e => {
+  const id = e.target.id;
+  if (id === 'readBtn') readBill();
+  else if (id === 'stopBtn' && busy) busy.abort();
+  else if (id === 'dropBtn') {
+    const it = queue[cur]; if (!it) return;
+    if (it.url) URL.revokeObjectURL(it.url);
+    queue.splice(cur, 1); select(Math.min(cur, queue.length - 1));
+  }
+});
+
+function select(i) { cur = i; dupForced = false; renderQueue(); renderView(); fillForm(); }
+
+async function readBill() {
+  const it = queue[cur];
+  if (!it || !it.blob || !sample || busy) return;
+  const ctl = new AbortController(); busy = ctl;
+  it.status = 'reading'; it.err = ''; renderQueue(); renderView();
+  try {
+    const d = await sample.json(PROMPT, { images: [it.blob], signal: ctl.signal });
+    it.data = normalize(d); it.status = 'read';
+    toast('อ่านเสร็จแล้ว ตรวจข้อมูลก่อนบันทึก');
+  } catch (e) {
+    const c = e && e.code;
+    if (c === 'cancelled') it.status = 'new';
+    else {
+      it.status = 'error';
+      it.err = c === 'not_granted' || c === 'sampling_disabled' ? 'ไม่ได้อนุญาตให้หน้านี้ใช้ Claude จึงอ่านรูปไม่ได้ กรอกเองในฟอร์มได้'
+        : c === 'rate_limited' ? 'ใช้ Claude ถี่เกินไปหรือถึงขีดจำกัดการใช้งาน ลองใหม่ภายหลัง'
+        : c === 'image_rejected' ? 'Claude รับรูปนี้ไม่ได้ ลองถ่ายใหม่ให้ชัดขึ้น'
+        : c === 'invalid_json' ? 'อ่านแล้วได้คำตอบไม่ครบ กด "ให้ Claude อ่านบิลนี้" อีกครั้ง'
+        : c === 'refused' ? 'Claude ไม่อ่านรูปนี้ ตรวจว่าเป็นรูปบิลจริง'
+        : 'เชื่อมต่อไม่สำเร็จ ลองอีกครั้ง';
+      if (c === 'not_granted' || c === 'sampling_disabled' || c === 'images_unavailable') { imgOK = false; renderStat(); }
+    }
+  }
+  busy = null;
+  renderQueue();
+  if (queue[cur] === it) { renderView(); fillForm(); } else renderView();
+}
+
+/* --- form -------------------------------------------------------------- */
+const form = $('#form');
+function data() { const it = queue[cur]; return it ? it.data : null; }
+
+function fillForm() {
+  const d = data(), on = !!d;
+  form.querySelectorAll('[data-k]').forEach(el => {
+    el.disabled = !on;
+    const v = on ? d[el.dataset.k] : '';
+    if (el.type === 'checkbox') el.checked = !!v;
+    else if (el.dataset.k === 'priceIncludesVat') el.value = v ? 'true' : 'false';
+    else el.value = v === 0 && on && el.dataset.k !== 'qty' ? '0' : (v ?? '');
+  });
+  $('#addLine').disabled = !on;
+  renderLines(); recheck();
+}
+
+form.addEventListener('input', e => {
+  const d = data(); if (!d) return;
+  const el = e.target;
+  if (el.dataset.k) {
+    const k = el.dataset.k;
+    d[k] = el.type === 'checkbox' ? el.checked : k === 'priceIncludesVat' ? el.value === 'true'
+      : ['discount', 'subtotal', 'vat', 'total', 'wht'].includes(k) ? num(el.value) : el.value;
+  } else if (el.dataset.li != null) {
+    const l = d.lines[+el.dataset.li], k = el.dataset.lk;
+    l[k] = k === 'name' || k === 'unit' ? el.value : num(el.value);
+    if (k === 'qty' || k === 'unitPrice') { l.amount = r2(num(l.qty) * num(l.unitPrice)); const a = el.closest('tr').querySelector('[data-lk=amount]'); if (a) a.value = l.amount; }
+  }
+  dupForced = false; recheck();
+});
+form.addEventListener('change', e => { if (e.target.dataset.k === 'priceIncludesVat') recheck(); });
+
+function renderLines() {
+  const d = data();
+  $('#lines').innerHTML = !d ? '' : d.lines.map((l, i) => `<tr>
+    <td><input data-li="${i}" data-lk="name" value="${esc(l.name)}" aria-label="รายการที่ ${i + 1}"></td>
+    <td class="r"><input class="q" data-li="${i}" data-lk="qty" value="${esc(l.qty)}" inputmode="decimal" aria-label="จำนวน"></td>
+    <td><input class="u" data-li="${i}" data-lk="unit" value="${esc(l.unit)}" aria-label="หน่วย"></td>
+    <td class="r"><input class="p" data-li="${i}" data-lk="unitPrice" value="${esc(l.unitPrice)}" inputmode="decimal" aria-label="ราคาต่อหน่วย"></td>
+    <td class="r"><input class="p" data-li="${i}" data-lk="amount" value="${esc(l.amount)}" inputmode="decimal" aria-label="จำนวนเงิน"></td>
+    <td><button type="button" class="x" data-del="${i}" aria-label="ลบรายการ">×</button></td></tr>`).join('');
+}
+$('#lines').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); const d = data(); if (!b || !d) return;
+  d.lines.splice(+b.dataset.del, 1); if (!d.lines.length) d.lines.push({ name: '', qty: 1, unit: '', unitPrice: 0, amount: 0 });
+  renderLines(); recheck();
+});
+$('#addLine').addEventListener('click', () => { const d = data(); if (!d) return; d.lines.push({ name: '', qty: 1, unit: '', unitPrice: 0, amount: 0 }); renderLines(); recheck(); });
+
+/* Thai tax ID: 13 digits, last one a check digit */
+function taxIdOK(id) {
+  if (!/^\d{13}$/.test(id)) return false;
+  let s = 0; for (let i = 0; i < 12; i++) s += +id[i] * (13 - i);
+  return (11 - s % 11) % 10 === +id[12];
+}
+function addMonths(key, n) { const y = +key.slice(0, 4), m = +key.slice(5, 7) - 1 + n; return `${y + Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}`; }
+
+function recheck() {
+  const d = data(), out = [];
+  $('#dateBE').textContent = d && d.date ? 'พ.ศ.: ' + thDate(d.date) : '';
+  $('#bigTotal').firstChild.textContent = money(d ? d.total : 0);
+  if (d) {
+    const sumLines = r2(d.lines.reduce((a, l) => a + (num(l.amount) || num(l.qty) * num(l.unitPrice)), 0));
+    const expect = d.priceIncludesVat ? d.total : d.subtotal;
+    if (sumLines) out.push(Math.abs(sumLines - num(d.discount) - expect) <= 1
+      ? ['ok', `ยอดรายการรวม ${money(sumLines)} ตรงกับยอด${d.priceIncludesVat ? 'รวม' : 'ก่อน VAT'}`]
+      : ['warn', `ยอดรายการรวม ${money(sumLines)}${num(d.discount) ? ' หักส่วนลด ' + money(d.discount) : ''} ไม่ตรงกับยอด${d.priceIncludesVat ? 'รวม' : 'ก่อน VAT'} ${money(expect)}`]);
+    if (d.total) out.push(Math.abs(num(d.subtotal) + num(d.vat) - num(d.total)) <= 1 ? ['ok', 'ก่อน VAT + VAT = ยอดรวม'] : ['warn', `ก่อน VAT + VAT = ${money(num(d.subtotal) + num(d.vat))} ไม่เท่ายอดรวม ${money(d.total)}`]);
+    if (num(d.vat)) out.push(Math.abs(num(d.subtotal) * 0.07 - num(d.vat)) <= 1 ? ['ok', 'VAT เท่ากับ 7% ของยอดก่อน VAT'] : ['warn', `VAT ${money(d.vat)} ไม่ใช่ 7% ของ ${money(d.subtotal)} (ควรเป็น ${money(r2(num(d.subtotal) * 0.07))})`]);
+    if (d.vendorTaxId) out.push(taxIdOK(d.vendorTaxId) ? ['ok', 'เลขผู้เสียภาษีถูกรูปแบบ'] : ['warn', 'เลขผู้เสียภาษีไม่ครบ 13 หลักหรือหลักตรวจสอบไม่ตรง ตรวจกับบิลอีกครั้ง']);
+    if (d.isTaxInvoice && !d.vendorTaxId) out.push(['warn', 'เป็นใบกำกับภาษีแต่ยังไม่มีเลขผู้เสียภาษีผู้ขาย']);
+    if (d.isTaxInvoice && !num(d.vat)) out.push(['warn', 'เป็นใบกำกับภาษีแต่ VAT เป็นศูนย์']);
+    if (d.isTaxInvoice && d.date) out.push(['ok', `ใช้ขอคืนภาษีซื้อได้ถึงงวด ${thMonth(addMonths(d.date.slice(0, 7), 6))}`]);
+    if (d.date && d.date > todayISO()) out.push(['warn', 'วันที่อยู่ในอนาคต ตรวจปี พ.ศ./ค.ศ. อีกครั้ง']);
+  }
+  $('#checks').innerHTML = out.map(([c, t]) => `<li class="${c}">${esc(t)}</li>`).join('');
+  $('#unclear').innerHTML = d && d.unclear ? `<div class="unclear"><b>Claude ไม่แน่ใจ:</b> ${esc(d.unclear)}</div>` : '';
+  renderDup();
+  const it = queue[cur];
+  $('#saveBtn').disabled = !d || !db || !!busy || (it && it.status === 'saved');
+  $('#saveBtn').textContent = it && it.status === 'saved' ? 'บันทึกแล้ว' : 'บันทึกบิลนี้';
+}
+
+/* --- duplicate check against saved bills ------------------------------ */
+const norm = s => String(s || '').replace(/[\s\-\/.]/g, '').toLowerCase();
+function dupOf(d) {
+  if (!d) return null;
+  const it = queue[cur], self = it && it.docId;
+  const others = rows.filter(r => r.id !== self);
+  const hard = norm(d.docNo) && others.find(r => norm(r.docNo) === norm(d.docNo) &&
+    ((norm(d.vendorTaxId) && norm(r.vendorTaxId) === norm(d.vendorTaxId)) || norm(r.vendorName) === norm(d.vendorName)));
+  if (hard) return { r: hard, sure: true };
+  const soft = d.total && others.find(r => norm(r.vendorName) === norm(d.vendorName) && r.date === d.date && Math.abs(num(r.total) - num(d.total)) < 0.01);
+  return soft ? { r: soft, sure: false } : null;
+}
+function renderDup() {
+  const d = data(), hit = dupOf(d), box = $('#dup');
+  if (!hit || dupForced) { box.innerHTML = ''; return; }
+  const r = hit.r;
+  box.innerHTML = `<div class="dup"><b>${hit.sure ? 'บิลนี้บันทึกไปแล้ว' : 'อาจเป็นบิลซ้ำ'}:</b> ${esc(r.vendorName)} เลขที่ ${esc(r.docNo || '—')} วันที่ ${esc(thDate(r.date))} ยอด ${esc(money(r.total))} บาท บันทึกเมื่อ ${esc(thDate((r.createdAt || '').slice(0, 10)))}${r.device ? ' จาก ' + esc(r.device) : ''}
+    <div class="acts"><button type="button" class="btn sm" id="dupOk">ไม่ใช่ใบเดียวกัน บันทึกได้</button></div></div>`;
+}
+$('#dup').addEventListener('click', e => { if (e.target.id === 'dupOk') { dupForced = true; renderDup(); } });
+
+/* --- save -------------------------------------------------------------- */
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const it = queue[cur], d = data();
+  if (!it || !d || !db || busy) return;
+  const miss = [];
+  if (!d.vendorName.trim()) miss.push('ชื่อผู้ขาย');
+  if (!d.date) miss.push('วันที่');
+  if (!num(d.total)) miss.push('ยอดรวมทั้งสิ้น');
+  if (miss.length) { toast('ยังขาด: ' + miss.join(', ')); return; }
+  if (dupOf(d) && !dupForced) { toast('ตรวจคำเตือนบิลซ้ำก่อน'); $('#dup').scrollIntoView({ block: 'center' }); return; }
+  const btn = $('#saveBtn'); btn.disabled = true; btn.textContent = 'กำลังบันทึก…';
+  try {
+    if (!it.assetId && assets && it.blob) {
+      try { it.assetId = (await assets.upload(it.blob)).id; } catch (x) { toast('เก็บรูปไม่สำเร็จ บันทึกเฉพาะข้อมูล'); }
+    }
+    const id = it.docId || ('b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+    const body = { kind: d.kind, category: d.category, isTaxInvoice: !!d.isTaxInvoice, vendorName: d.vendorName.trim(), vendorTaxId: d.vendorTaxId.trim(),
+      vendorBranch: d.vendorBranch.trim(), docNo: d.docNo.trim(), date: d.date, priceIncludesVat: !!d.priceIncludesVat,
+      lines: d.lines.filter(l => l.name || num(l.amount)).map(l => ({ name: l.name, qty: num(l.qty), unit: l.unit, unitPrice: num(l.unitPrice), amount: num(l.amount) })),
+      discount: num(d.discount), subtotal: num(d.subtotal), vat: num(d.vat), total: num(d.total), wht: num(d.wht), note: d.note || '',
+      assetId: it.assetId || '', device: device || '', createdAt: it.createdAt || new Date().toISOString() };
+    await db.collection('bills').doc(id).set(body);
+    it.docId = id; it.createdAt = body.createdAt; it.status = 'saved';
+    toast('บันทึกแล้ว');
+    const next = queue.findIndex(q => q.status !== 'saved');
+    if (next >= 0 && next !== cur) select(next); else { renderQueue(); renderView(); recheck(); }
+  } catch (x) {
+    toast(x && x.code === 'quota_exceeded' ? 'ที่เก็บเต็ม บันทึกไม่ได้' : 'บันทึกไม่สำเร็จ ลองอีกครั้ง');
+    recheck();
+  }
+});
+
+/* --- saved bills ------------------------------------------------------- */
+let monthSel = 'all';
+function renderMonths() {
+  const keys = [...new Set(rows.map(r => (r.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
+  if (monthSel !== 'all' && !keys.includes(monthSel)) monthSel = 'all';
+  $('#month').innerHTML = `<option value="all">ทุกเดือน</option>` + keys.map(k => `<option value="${esc(k)}"${k === monthSel ? ' selected' : ''}>${esc(thMonth(k))}</option>`).join('');
+}
+$('#month').addEventListener('change', e => { monthSel = e.target.value; renderList(); });
+$('#q').addEventListener('input', renderList);
+
+function shown() {
+  const q = norm($('#q').value);
+  return rows.filter(r => (monthSel === 'all' || (r.date || '').startsWith(monthSel)) &&
+    (!q || norm([r.vendorName, r.docNo, r.category, r.vendorTaxId].join(' ')).includes(q)));
+}
+function renderList() {
+  const host = $('#list');
+  if (!db) { host.innerHTML = '<div class="empty">ยังเชื่อมต่อที่เก็บกลางไม่ได้ จึงยังบันทึกหรือดูบิลไม่ได้</div>'; $('#sum').innerHTML = ''; return; }
+  if (!loaded) return;
+  const list = shown();
+  const tVat = list.filter(r => r.isTaxInvoice).reduce((a, r) => a + num(r.vat), 0);
+  const tAll = list.reduce((a, r) => a + num(r.total), 0);
+  $('#sum').innerHTML = `<span>จำนวน <b>${list.length}</b> ใบ</span><span>ยอดรวม <b>${esc(money(tAll))}</b> บาท</span><span>ภาษีซื้อจากใบกำกับเต็มรูป <b class="acc">${esc(money(tVat))}</b> บาท</span>`;
+  if (!rows.length) { host.innerHTML = '<div class="empty">ยังไม่มีบิลที่บันทึก ถ่ายรูปบิลใบแรกด้านบนได้เลย</div>'; return; }
+  if (!list.length) { host.innerHTML = '<div class="empty">ไม่พบบิลตามที่ค้นหา</div>'; return; }
+  host.innerHTML = `<table class="stack list"><thead><tr><th>รูป</th><th>วันที่</th><th>ผู้ขาย</th><th>เลขที่</th><th>หมวด</th><th class="r">ก่อน VAT</th><th class="r">VAT</th><th class="r">รวม</th><th>บันทึกจาก</th><th></th></tr></thead><tbody>` +
+    list.map(r => `<tr>
+      <td>${r.assetId ? `<img src="/_blob/${esc(encodeURIComponent(r.assetId))}" alt="รูปบิล" data-open="${esc(r.id)}" loading="lazy">` : '<div class="ph"></div>'}</td>
+      <td>${esc(thDate(r.date))}</td>
+      <td><button type="button" class="btn sm" style="min-height:36px;background:none;border:0;padding:0;text-align:left" data-open="${esc(r.id)}">${esc(r.vendorName)}</button></td>
+      <td>${esc(r.docNo || '—')}</td>
+      <td><span class="tag">${esc(KINDS[r.kind] || '')}</span> <span class="tag">${esc(r.category || '')}</span>${r.isTaxInvoice ? ' <span class="tag ti">ใบกำกับภาษี</span>' : ''}</td>
+      <td class="r">${esc(money(r.subtotal))}</td>
+      <td class="r">${esc(money(r.vat))}</td>
+      <td class="r"><b>${esc(money(r.total))}</b></td>
+      <td>${esc(r.device || '—')}</td>
+      <td><button type="button" class="x" data-del-row="${esc(r.id)}" aria-label="ลบบิล">×</button></td></tr>`).join('') + '</tbody></table>';
+}
+
+const dlg = $('#dlg'), dlgBox = $('#dlgBox');
+function openDlg(html) { dlgBox.innerHTML = html; dlg.hidden = false; const f = dlgBox.querySelector('button'); if (f) f.focus(); }
+function closeDlg() { dlg.hidden = true; dlgBox.innerHTML = ''; }
+dlg.addEventListener('click', e => { if (e.target === dlg || e.target.dataset.close != null) closeDlg(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.hidden) closeDlg(); });
+
+$('#list').addEventListener('click', e => {
+  const o = e.target.closest('[data-open]'), del = e.target.closest('[data-del-row]');
+  if (o) {
+    const r = rows.find(x => x.id === o.dataset.open); if (!r) return;
+    openDlg(`<h3>${esc(r.vendorName)}</h3>
+      <p>${esc(KINDS[r.kind] || '')} · ${esc(r.category || '')} · เลขที่ ${esc(r.docNo || '—')} · ${esc(thDate(r.date))}${r.vendorTaxId ? ' · เลขภาษี ' + esc(r.vendorTaxId) : ''}${r.vendorBranch ? ' (' + esc(r.vendorBranch) + ')' : ''}</p>
+      ${r.assetId ? `<img src="/_blob/${esc(encodeURIComponent(r.assetId))}" alt="รูปบิล">` : ''}
+      <table><thead><tr><th>รายการ</th><th class="r">จำนวน</th><th class="r">จำนวนเงิน</th></tr></thead><tbody>${(r.lines || []).map(l => `<tr><td>${esc(l.name)}</td><td class="r">${esc(l.qty)} ${esc(l.unit)}</td><td class="r">${esc(money(l.amount))}</td></tr>`).join('')}</tbody></table>
+      <p>ก่อน VAT ${esc(money(r.subtotal))} · VAT ${esc(money(r.vat))} · <b>รวม ${esc(money(r.total))} บาท</b>${num(r.wht) ? ' · หัก ณ ที่จ่าย ' + esc(money(r.wht)) : ''}</p>
+      ${r.note ? `<p>หมายเหตุ: ${esc(r.note)}</p>` : ''}
+      <div class="acts"><button type="button" class="btn" data-close>ปิด</button></div>`);
+  } else if (del) {
+    const r = rows.find(x => x.id === del.dataset.delRow); if (!r) return;
+    openDlg(`<h3>ลบบิลนี้?</h3><p>${esc(r.vendorName)} เลขที่ ${esc(r.docNo || '—')} ยอด ${esc(money(r.total))} บาท จะหายจากทุกเครื่อง รวมทั้งรูปบิล</p>
+      <div class="acts"><button type="button" class="btn" data-close>ยกเลิก</button><button type="button" class="btn pri" id="doDel" data-id="${esc(r.id)}">ลบ</button></div>`);
+  }
+});
+dlgBox.addEventListener('click', async e => {
+  if (e.target.id !== 'doDel') return;
+  const r = rows.find(x => x.id === e.target.dataset.id); e.target.disabled = true;
+  try {
+    await db.collection('bills').doc(r.id).delete();
+    if (r.assetId && assets) { try { await assets.delete(r.assetId); } catch (x) {} }
+    queue.forEach(q => { if (q.docId === r.id) { q.docId = ''; q.assetId = ''; q.createdAt = ''; q.status = 'read'; } });
+    closeDlg(); toast('ลบแล้ว'); renderQueue(); renderView(); recheck();
+  } catch (x) { closeDlg(); toast('ลบไม่สำเร็จ'); }
+});
+
+$('#copyBtn').addEventListener('click', async () => {
+  const list = shown().map(({ id, ...r }) => ({ id, ...r }));
+  const text = JSON.stringify(list, null, 2);
+  try { await navigator.clipboard.writeText(text); toast('คัดลอก ' + list.length + ' ใบแล้ว'); }
+  catch (e) { openDlg(`<h3>คัดลอกเอง</h3><p>เลือกข้อความทั้งหมดแล้วคัดลอก</p><pre>${esc(text)}</pre><div class="acts"><button type="button" class="btn" data-close>ปิด</button></div>`); }
+});
+
+/* --- connect ------------------------------------------------------------ */
+function renderStat() {
+  if (sample === undefined) return;
+  chip('#c-read', !!(sample && imgOK), sample && imgOK ? 'Claude อ่านรูป: พร้อม' : 'Claude อ่านรูป: ใช้ไม่ได้');
+  chip('#c-db', !!db, db ? 'ที่เก็บกลาง: เชื่อมต่อแล้ว' : 'ที่เก็บกลาง: ใช้ไม่ได้');
+  chip('#c-img', !!assets, assets ? 'เก็บรูปบิล: พร้อม' : 'เก็บรูปบิล: ใช้ไม่ได้');
+}
+function subscribe() {
+  const timer = setTimeout(() => { if (!loaded) $('#list').innerHTML = '<div class="empty">ยังโหลดบิลที่บันทึกไม่ได้ ตรวจอินเทอร์เน็ต ระบบจะลองต่อเอง</div>'; }, 10000);
+  db.collection('bills').orderBy('createdAt', 'desc').limit(500).onSnapshot(snap => {
+    rows = snap.docs.map(s => Object.assign({ id: s.id }, s.data()));
+    if (!snap.metadata.fromCache) { loaded = true; clearTimeout(timer); }
+    else if (rows.length) loaded = true;
+    renderMonths(); renderList(); recheck();
+  }, err => {
+    clearTimeout(timer); loaded = true;
+    $('#list').innerHTML = '<div class="empty">การเชื่อมต่อที่เก็บกลางหลุด เปิดหน้านี้ใหม่อีกครั้ง</div>';
+  });
+}
+
+renderQueue(); renderView(); fillForm(); renderMonths();
+if (!window.claude || !window.claude.use) {
+  sample = null; renderStat();
+  $('#list').innerHTML = '<div class="empty">หน้านี้ต้องเปิดผ่าน claude.ai จึงจะอ่านรูปและบันทึกได้</div>';
+} else {
+  sample = undefined;
+  Promise.all([
+    claude.use('sample').then(async s => { const lim = s ? await s.limits().catch(() => null) : null; imgOK = !!(lim && lim.images); return s; }).catch(() => null),
+    claude.use('db').catch(() => null),
+    claude.use('assets').catch(() => null)
+  ]).then(([s, d, a]) => {
+    sample = s; db = d; assets = a;
+    renderStat(); renderView(); recheck();
+    if (db) subscribe(); else renderList();
+  });
+}
+}
+</script>
+</body>
+</html>
