@@ -25,6 +25,7 @@ header p{margin:8px 0 14px;max-width:68ch;color:#cfd6ea;font-size:15.5px}
 .stat{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 11px;font-size:13px;background:rgba(255,255,255,.1);color:#e6eaf5}
 .chip i{width:8px;height:8px;border-radius:50%;background:#8a93ad;flex:none}
+button.chip{border:0;cursor:pointer;font:inherit;font-size:13px;min-height:32px}
 .chip.on i{background:#3ddc84}.chip.off i{background:#ff5c7a}
 .dev{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#cfd6ea}
 .dev input{width:150px;min-height:32px;font-size:14px;padding:3px 8px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:6px}
@@ -114,6 +115,7 @@ section.saved{margin:26px auto 40px}
       <span class="chip" id="c-read"><i></i>Claude อ่านรูป: กำลังเชื่อมต่อ</span>
       <span class="chip" id="c-db"><i></i>ที่เก็บกลาง: กำลังเชื่อมต่อ</span>
       <span class="chip" id="c-img"><i></i>เก็บรูปบิล: กำลังเชื่อมต่อ</span>
+      <button type="button" class="chip" id="coBtn"><i></i>ตั้งข้อมูลบริษัทเรา</button>
       <label class="dev">ชื่อเครื่องนี้ <input id="dev" placeholder="เช่น คอมออฟฟิศ" maxlength="30"></label>
     </div>
   </div>
@@ -141,6 +143,7 @@ section.saved{margin:26px auto 40px}
       <div class="fgrid">
         <label class="f">ชนิดเอกสาร<select data-k="kind"><option value="GRN">ใบรับสินค้า/วัตถุดิบ</option><option value="EXP">เอกสารค่าใช้จ่าย</option></select></label>
         <label class="f">หมวด<select data-k="category" id="cat"></select></label>
+        <label class="f">ฉบับ<select data-k="copyType"><option value="original">ต้นฉบับ</option><option value="copy">สำเนา</option><option value="unknown">ไม่ระบุ</option></select></label>
         <label class="ck" style="align-self:end"><input type="checkbox" data-k="isTaxInvoice">เป็นใบกำกับภาษีเต็มรูป (ใช้ขอคืนภาษีซื้อได้)</label>
       </div>
       <fieldset>
@@ -152,10 +155,20 @@ section.saved{margin:26px auto 40px}
         </div>
       </fieldset>
       <fieldset>
+        <legend>ผู้ซื้อตามบิล (ควรเป็นบริษัทเรา)</legend>
+        <div class="fgrid">
+          <label class="f w2">ชื่อผู้ซื้อ<input data-k="buyerName"></label>
+          <label class="f">เลขผู้เสียภาษีผู้ซื้อ<input data-k="buyerTaxId" inputmode="numeric"></label>
+        </div>
+      </fieldset>
+      <fieldset>
         <legend>เอกสาร</legend>
         <div class="fgrid">
           <label class="f">เลขที่เอกสาร<input data-k="docNo"></label>
-          <label class="f">วันที่ (ค.ศ. ในช่อง แสดง พ.ศ. ด้านล่าง)<input type="date" data-k="date"><span id="dateBE"></span></label>
+          <label class="f">วันที่<input type="date" data-k="date"><span id="dateBE"></span></label>
+          <label class="f">เลขที่อ้างอิง / PO<input data-k="refNo"></label>
+          <label class="f">เครดิต (วัน)<input data-k="creditDays" inputmode="numeric"></label>
+          <label class="f">ครบกำหนดชำระ<input type="date" data-k="dueDate"><span id="dueBE"></span></label>
           <label class="f">ราคาในรายการ<select data-k="priceIncludesVat"><option value="false">ไม่รวม VAT</option><option value="true">รวม VAT แล้ว</option></select></label>
         </div>
       </fieldset>
@@ -236,9 +249,37 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 function chip(id, on, text) { const el = $(id); el.className = 'chip ' + (on ? 'on' : 'off'); el.lastChild.textContent = text; }
 
 function blank() {
-  return { kind: 'GRN', category: CATS[0], isTaxInvoice: false, vendorName: '', vendorTaxId: '', vendorBranch: '', docNo: '', date: '', priceIncludesVat: false,
+  return { kind: 'GRN', category: CATS[0], isTaxInvoice: false, copyType: 'unknown', vendorName: '', vendorTaxId: '', vendorBranch: '', buyerName: '', buyerTaxId: '',
+    docNo: '', refNo: '', date: '', datePrinted: '', creditDays: 0, dueDate: '', dueDatePrinted: '', priceIncludesVat: false,
     lines: [{ name: '', qty: 1, unit: '', unitPrice: 0, amount: 0 }], discount: 0, subtotal: 0, vat: 0, total: 0, wht: 0, note: '', unclear: '' };
 }
+
+/* --- dates as printed on Thai paper -> ISO (Gregorian) ---------------
+   Claude copies the date character for character; the year arithmetic is
+   done here, never by the model (it once saved 2569 as 2025). */
+const THM = { 'มกราคม': 1, 'กุมภาพันธ์': 2, 'มีนาคม': 3, 'เมษายน': 4, 'พฤษภาคม': 5, 'มิถุนายน': 6, 'กรกฎาคม': 7, 'สิงหาคม': 8, 'กันยายน': 9, 'ตุลาคม': 10, 'พฤศจิกายน': 11, 'ธันวาคม': 12,
+  'ม.ค': 1, 'ก.พ': 2, 'มี.ค': 3, 'เม.ย': 4, 'พ.ค': 5, 'มิ.ย': 6, 'ก.ค': 7, 'ส.ค': 8, 'ก.ย': 9, 'ต.ค': 10, 'พ.ย': 11, 'ธ.ค': 12 };
+function parseDate(raw) {
+  const t = String(raw || '').trim();
+  let d = 0, m = 0, y = 0, x;
+  if ((x = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) { y = +x[1]; m = +x[2]; d = +x[3]; }
+  else if ((x = /(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{2,4})/.exec(t))) { d = +x[1]; m = +x[2]; y = +x[3]; }
+  else {
+    for (const n of Object.keys(THM).sort((a, b) => b.length - a.length)) {
+      const i = t.indexOf(n); if (i < 0) continue;
+      const dd = /(\d{1,2})\s*$/.exec(t.slice(0, i)), yy = /^\.?\s*(\d{2,4})/.exec(t.slice(i + n.length));
+      if (dd && yy) { d = +dd[1]; m = THM[n]; y = +yy[1]; }
+      break;
+    }
+  }
+  if (!y) return '';
+  if (y < 100) y = y >= 40 ? 2500 + y : 2000 + y;   /* 69 -> 2569 (พ.ศ.), 26 -> 2026 */
+  if (y > 2400) y -= 543;
+  if (m < 1 || m > 12 || d < 1 || d > 31) return '';
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+const isoOK = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+function addDays(iso, n) { const t = new Date(iso + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
 
 /* --- Claude's answer, coerced into the form's shape ------------------- */
 function normalize(d) {
@@ -249,7 +290,14 @@ function normalize(d) {
   b.category = CATS.includes(d.category) ? d.category : 'อื่น ๆ';
   b.isTaxInvoice = d.isTaxInvoice === true;
   b.vendorName = s(d.vendorName); b.vendorTaxId = s(d.vendorTaxId).replace(/\D/g, ''); b.vendorBranch = s(d.vendorBranch);
-  b.docNo = s(d.docNo); b.date = /^\d{4}-\d{2}-\d{2}$/.test(s(d.date)) ? s(d.date) : '';
+  b.copyType = d.copyType === 'original' || d.copyType === 'copy' ? d.copyType : 'unknown';
+  b.buyerName = s(d.buyerName); b.buyerTaxId = s(d.buyerTaxId).replace(/\D/g, ''); b.refNo = s(d.refNo);
+  b.docNo = s(d.docNo);
+  b.datePrinted = s(d.datePrinted); b.dueDatePrinted = s(d.dueDatePrinted);
+  b.date = parseDate(b.datePrinted) || (isoOK(d.date) ? s(d.date) : '');
+  b.creditDays = Math.max(0, Math.round(num(d.creditDays)));
+  b.dueDate = parseDate(b.dueDatePrinted) || (isoOK(d.dueDate) ? s(d.dueDate) : '');
+  if (!b.dueDate && b.date && b.creditDays) b.dueDate = addDays(b.date, b.creditDays);
   b.priceIncludesVat = d.priceIncludesVat === true;
   const ls = Array.isArray(d.lines) ? d.lines.slice(0, 60) : [];
   b.lines = ls.length ? ls.map(l => ({ name: s(l && l.name), qty: num(l && l.qty), unit: s(l && l.unit), unitPrice: num(l && l.unitPrice), amount: num(l && l.amount) })) : b.lines;
@@ -260,10 +308,13 @@ function normalize(d) {
 }
 
 const PROMPT = `You are reading a photo of a paper bill that a small Thai factory received from a supplier: a receipt, invoice, delivery note or tax invoice. Read it carefully and reply with only one JSON object, no other text, in exactly this shape:
-{"isTaxInvoice": false, "vendorName": "", "vendorTaxId": "", "vendorBranch": "", "docNo": "", "date": "YYYY-MM-DD", "priceIncludesVat": false, "lines": [{"name": "", "qty": 0, "unit": "", "unitPrice": 0, "amount": 0}], "discount": 0, "subtotal": 0, "vat": 0, "total": 0, "wht": 0, "category": "", "kind": "GRN", "confidence": "high", "unclear": ""}
+{"isTaxInvoice": false, "copyType": "unknown", "vendorName": "", "vendorTaxId": "", "vendorBranch": "", "buyerName": "", "buyerTaxId": "", "docNo": "", "refNo": "", "datePrinted": "", "creditDays": 0, "dueDatePrinted": "", "priceIncludesVat": false, "lines": [{"name": "", "qty": 0, "unit": "", "unitPrice": 0, "amount": 0}], "discount": 0, "subtotal": 0, "vat": 0, "total": 0, "wht": 0, "category": "", "kind": "GRN", "confidence": "high", "unclear": ""}
 Rules:
-- Thai documents usually print the year in the Buddhist era (พ.ศ.). Convert it to the Gregorian year by subtracting 543 (2569 becomes 2026). A two-digit year such as 69 means 2569.
-- isTaxInvoice is true only when the paper is titled ใบกำกับภาษี (alone or combined, such as ใบกำกับภาษี/ใบเสร็จรับเงิน) and shows the seller's 13-digit tax ID. An abbreviated tax invoice (ใบกำกับภาษีอย่างย่อ), a cash bill (บิลเงินสด) or a plain receipt is false.
+- datePrinted is the document date from the header (Date / วันที่), copied exactly as printed, character for character, for example 08/12/2569. Do not convert the year and do not use handwritten dates from signature boxes. dueDatePrinted is the due date (Due Date / วันครบกำหนดชำระ) copied the same way, else "".
+- creditDays is the payment term in days (เครดิต / เงื่อนไขการชำระเงิน 60 วัน gives 60), else 0. refNo is a printed reference or purchase-order number (Reference No., เลขที่อ้างอิง, PO No.), else "".
+- buyerName and buyerTaxId are the customer the paper is issued to (ชื่อลูกค้า, เลขประจำตัวผู้เสียภาษีของลูกค้า).
+- isTaxInvoice: judge by the title in this sheet's own title box. True when that title contains ใบกำกับภาษี (alone or combined, such as ใบกำกับภาษี/ใบส่งของ/ใบแจ้งหนี้) and the seller's 13-digit tax ID is shown. A small general note printed on every sheet of a set, such as เอกสารออกเป็นชุด ไม่ใช่ใบกำกับภาษี, does not decide it. A sheet titled only ใบเสร็จรับเงิน or ใบส่งของ, an abbreviated tax invoice (ใบกำกับภาษีอย่างย่อ) or a cash bill (บิลเงินสด) is false.
+- copyType is "original" when the sheet is marked ต้นฉบับ / Original, "copy" when marked สำเนา / Copy, else "unknown".
 - vendorName is the seller, not the buyer. vendorBranch is สำนักงานใหญ่ or the branch as printed, else "".
 - lines: every item row. amount is the row total as printed.
 - subtotal is the amount before VAT after any discount; vat is the VAT amount (0 if none is shown); total is the grand total before any withholding tax; wht is withholding tax printed on the paper, else 0. priceIncludesVat is true when the item prices already include VAT.
@@ -392,12 +443,14 @@ form.addEventListener('input', e => {
   if (el.dataset.k) {
     const k = el.dataset.k;
     d[k] = el.type === 'checkbox' ? el.checked : k === 'priceIncludesVat' ? el.value === 'true'
-      : ['discount', 'subtotal', 'vat', 'total', 'wht'].includes(k) ? num(el.value) : el.value;
+      : ['discount', 'subtotal', 'vat', 'total', 'wht', 'creditDays'].includes(k) ? num(el.value) : el.value;
+    if (k === 'creditDays' && d.date && !d.dueDate && d.creditDays) { d.dueDate = addDays(d.date, d.creditDays); form.querySelector('[data-k=dueDate]').value = d.dueDate; }
   } else if (el.dataset.li != null) {
     const l = d.lines[+el.dataset.li], k = el.dataset.lk;
     l[k] = k === 'name' || k === 'unit' ? el.value : num(el.value);
     if (k === 'qty' || k === 'unitPrice') { l.amount = r2(num(l.qty) * num(l.unitPrice)); const a = el.closest('tr').querySelector('[data-lk=amount]'); if (a) a.value = l.amount; }
   }
+  const it = queue[cur]; if (it && it.status === 'saved') { it.status = 'read'; renderQueue(); }
   dupForced = false; recheck();
 });
 form.addEventListener('change', e => { if (e.target.dataset.k === 'priceIncludesVat') recheck(); });
@@ -429,7 +482,8 @@ function addMonths(key, n) { const y = +key.slice(0, 4), m = +key.slice(5, 7) - 
 
 function recheck() {
   const d = data(), out = [];
-  $('#dateBE').textContent = d && d.date ? 'พ.ศ.: ' + thDate(d.date) : '';
+  $('#dateBE').textContent = d ? [d.datePrinted ? 'บนบิล: ' + d.datePrinted : '', d.date ? 'อ่านว่า ' + thDate(d.date) : ''].filter(Boolean).join(' · ') : '';
+  $('#dueBE').textContent = d && d.dueDate ? thDate(d.dueDate) : '';
   $('#bigTotal').firstChild.textContent = money(d ? d.total : 0);
   if (d) {
     const sumLines = r2(d.lines.reduce((a, l) => a + (num(l.amount) || num(l.qty) * num(l.unitPrice)), 0));
@@ -442,8 +496,20 @@ function recheck() {
     if (d.vendorTaxId) out.push(taxIdOK(d.vendorTaxId) ? ['ok', 'เลขผู้เสียภาษีถูกรูปแบบ'] : ['warn', 'เลขผู้เสียภาษีไม่ครบ 13 หลักหรือหลักตรวจสอบไม่ตรง ตรวจกับบิลอีกครั้ง']);
     if (d.isTaxInvoice && !d.vendorTaxId) out.push(['warn', 'เป็นใบกำกับภาษีแต่ยังไม่มีเลขผู้เสียภาษีผู้ขาย']);
     if (d.isTaxInvoice && !num(d.vat)) out.push(['warn', 'เป็นใบกำกับภาษีแต่ VAT เป็นศูนย์']);
-    if (d.isTaxInvoice && d.date) out.push(['ok', `ใช้ขอคืนภาษีซื้อได้ถึงงวด ${thMonth(addMonths(d.date.slice(0, 7), 6))}`]);
-    if (d.date && d.date > todayISO()) out.push(['warn', 'วันที่อยู่ในอนาคต ตรวจปี พ.ศ./ค.ศ. อีกครั้ง']);
+    if (num(d.vat) && !d.isTaxInvoice) out.push(['warn', `บิลนี้มี VAT แต่ไม่ใช่ใบกำกับภาษี จึงขอคืนภาษีซื้อจากใบนี้ไม่ได้ ให้หาใบกำกับภาษี${d.docNo ? ' เลขที่ ' + d.docNo : ''} ที่ออกมาในชุดเดียวกัน`]);
+    if (d.isTaxInvoice && d.copyType === 'copy') out.push(['warn', 'แผ่นนี้เป็นสำเนา ขอคืนภาษีซื้อต้องใช้ใบกำกับภาษีต้นฉบับ']);
+    if (company.taxId && d.buyerTaxId) out.push(norm(d.buyerTaxId) === norm(company.taxId) ? ['ok', 'ออกในนามบริษัทเรา เลขผู้เสียภาษีตรง'] : ['warn', `เลขผู้เสียภาษีผู้ซื้อบนบิล (${d.buyerTaxId}) ไม่ใช่ของบริษัทเรา (${company.taxId})`]);
+    else if (company.taxId && d.isTaxInvoice) out.push(['warn', 'ใบกำกับภาษีควรมีชื่อและเลขผู้เสียภาษีของบริษัทเรา ตรวจช่องผู้ซื้อ']);
+    if (d.date) {
+      const t = todayISO();
+      if (d.date > t) out.push(['warn', 'วันที่อยู่ในอนาคต ตรวจปี พ.ศ. บนบิลอีกครั้ง']);
+      else if ((new Date(t) - new Date(d.date)) / 864e5 > 180) out.push(['warn', 'วันที่เก่ากว่า 6 เดือน ตรวจปี พ.ศ. บนบิลอีกครั้ง']);
+      if (d.isTaxInvoice) {
+        const last = addMonths(d.date.slice(0, 7), 6);
+        out.push(last >= t.slice(0, 7) ? ['ok', `ใช้ขอคืนภาษีซื้อได้ถึงงวด ${thMonth(last)}`] : ['warn', `เลยกำหนดใช้สิทธิ์ภาษีซื้อแล้ว (งวดสุดท้าย ${thMonth(last)})`]);
+      }
+    }
+    if (d.dueDate) out.push(['ok', `ครบกำหนดชำระ ${thDate(d.dueDate)}${d.creditDays ? ' (เครดิต ' + d.creditDays + ' วัน)' : ''}`]);
   }
   $('#checks').innerHTML = out.map(([c, t]) => `<li class="${c}">${esc(t)}</li>`).join('');
   $('#unclear').innerHTML = d && d.unclear ? `<div class="unclear"><b>Claude ไม่แน่ใจ:</b> ${esc(d.unclear)}</div>` : '';
@@ -493,6 +559,8 @@ form.addEventListener('submit', async e => {
     const id = it.docId || ('b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
     const body = { kind: d.kind, category: d.category, isTaxInvoice: !!d.isTaxInvoice, vendorName: d.vendorName.trim(), vendorTaxId: d.vendorTaxId.trim(),
       vendorBranch: d.vendorBranch.trim(), docNo: d.docNo.trim(), date: d.date, priceIncludesVat: !!d.priceIncludesVat,
+      copyType: d.copyType || 'unknown', buyerName: (d.buyerName || '').trim(), buyerTaxId: (d.buyerTaxId || '').trim(), refNo: (d.refNo || '').trim(),
+      datePrinted: d.datePrinted || '', creditDays: num(d.creditDays), dueDate: d.dueDate || '',
       lines: d.lines.filter(l => l.name || num(l.amount)).map(l => ({ name: l.name, qty: num(l.qty), unit: l.unit, unitPrice: num(l.unitPrice), amount: num(l.amount) })),
       discount: num(d.discount), subtotal: num(d.subtotal), vat: num(d.vat), total: num(d.total), wht: num(d.wht), note: d.note || '',
       assetId: it.assetId || '', device: device || '', createdAt: it.createdAt || new Date().toISOString() };
@@ -532,10 +600,11 @@ function renderList() {
   $('#sum').innerHTML = `<span>จำนวน <b>${list.length}</b> ใบ</span><span>ยอดรวม <b>${esc(money(tAll))}</b> บาท</span><span>ภาษีซื้อจากใบกำกับเต็มรูป <b class="acc">${esc(money(tVat))}</b> บาท</span>`;
   if (!rows.length) { host.innerHTML = '<div class="empty">ยังไม่มีบิลที่บันทึก ถ่ายรูปบิลใบแรกด้านบนได้เลย</div>'; return; }
   if (!list.length) { host.innerHTML = '<div class="empty">ไม่พบบิลตามที่ค้นหา</div>'; return; }
-  host.innerHTML = `<table class="stack list"><thead><tr><th>รูป</th><th>วันที่</th><th>ผู้ขาย</th><th>เลขที่</th><th>หมวด</th><th class="r">ก่อน VAT</th><th class="r">VAT</th><th class="r">รวม</th><th>บันทึกจาก</th><th></th></tr></thead><tbody>` +
+  host.innerHTML = `<table class="stack list"><thead><tr><th>รูป</th><th>วันที่</th><th>ครบกำหนด</th><th>ผู้ขาย</th><th>เลขที่</th><th>หมวด</th><th class="r">ก่อน VAT</th><th class="r">VAT</th><th class="r">รวม</th><th>บันทึกจาก</th><th></th></tr></thead><tbody>` +
     list.map(r => `<tr>
       <td>${r.assetId ? `<img src="/_blob/${esc(encodeURIComponent(r.assetId))}" alt="รูปบิล" data-open="${esc(r.id)}" loading="lazy">` : '<div class="ph"></div>'}</td>
       <td>${esc(thDate(r.date))}</td>
+      <td>${r.dueDate ? esc(thDate(r.dueDate)) : '—'}</td>
       <td><button type="button" class="btn sm" style="min-height:36px;background:none;border:0;padding:0;text-align:left" data-open="${esc(r.id)}">${esc(r.vendorName)}</button></td>
       <td>${esc(r.docNo || '—')}</td>
       <td><span class="tag">${esc(KINDS[r.kind] || '')}</span> <span class="tag">${esc(r.category || '')}</span>${r.isTaxInvoice ? ' <span class="tag ti">ใบกำกับภาษี</span>' : ''}</td>
@@ -561,8 +630,9 @@ $('#list').addEventListener('click', e => {
       ${r.assetId ? `<img src="/_blob/${esc(encodeURIComponent(r.assetId))}" alt="รูปบิล">` : ''}
       <table><thead><tr><th>รายการ</th><th class="r">จำนวน</th><th class="r">จำนวนเงิน</th></tr></thead><tbody>${(r.lines || []).map(l => `<tr><td>${esc(l.name)}</td><td class="r">${esc(l.qty)} ${esc(l.unit)}</td><td class="r">${esc(money(l.amount))}</td></tr>`).join('')}</tbody></table>
       <p>ก่อน VAT ${esc(money(r.subtotal))} · VAT ${esc(money(r.vat))} · <b>รวม ${esc(money(r.total))} บาท</b>${num(r.wht) ? ' · หัก ณ ที่จ่าย ' + esc(money(r.wht)) : ''}</p>
+      <p>${r.buyerName ? 'ผู้ซื้อ: ' + esc(r.buyerName) + (r.buyerTaxId ? ' (' + esc(r.buyerTaxId) + ')' : '') + ' · ' : ''}${r.refNo ? 'อ้างอิง ' + esc(r.refNo) + ' · ' : ''}${r.dueDate ? 'ครบกำหนด ' + esc(thDate(r.dueDate)) + ' · ' : ''}${esc({ original: 'ต้นฉบับ', copy: 'สำเนา' }[r.copyType] || 'ไม่ระบุฉบับ')}</p>
       ${r.note ? `<p>หมายเหตุ: ${esc(r.note)}</p>` : ''}
-      <div class="acts"><button type="button" class="btn" data-close>ปิด</button></div>`);
+      <div class="acts"><button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn dark" id="editRow" data-id="${esc(r.id)}">แก้ไขบิลนี้</button></div>`);
   } else if (del) {
     const r = rows.find(x => x.id === del.dataset.delRow); if (!r) return;
     openDlg(`<h3>ลบบิลนี้?</h3><p>${esc(r.vendorName)} เลขที่ ${esc(r.docNo || '—')} ยอด ${esc(money(r.total))} บาท จะหายจากทุกเครื่อง รวมทั้งรูปบิล</p>
@@ -570,6 +640,14 @@ $('#list').addEventListener('click', e => {
   }
 });
 dlgBox.addEventListener('click', async e => {
+  if (e.target.id === 'editRow') { loadRow(rows.find(x => x.id === e.target.dataset.id)); return; }
+  if (e.target.id === 'coSave') {
+    const name = $('#coName').value.trim(), taxId = $('#coTax').value.replace(/\D/g, '');
+    e.target.disabled = true;
+    try { await db.doc('config/company').set({ name, taxId }); closeDlg(); toast('บันทึกข้อมูลบริษัทแล้ว'); }
+    catch (x) { e.target.disabled = false; toast('บันทึกไม่สำเร็จ'); }
+    return;
+  }
   if (e.target.id !== 'doDel') return;
   const r = rows.find(x => x.id === e.target.dataset.id); e.target.disabled = true;
   try {
@@ -578,6 +656,34 @@ dlgBox.addEventListener('click', async e => {
     queue.forEach(q => { if (q.docId === r.id) { q.docId = ''; q.assetId = ''; q.createdAt = ''; q.status = 'read'; } });
     closeDlg(); toast('ลบแล้ว'); renderQueue(); renderView(); recheck();
   } catch (x) { closeDlg(); toast('ลบไม่สำเร็จ'); }
+});
+
+/* open a saved bill in the form to correct it; saving writes the same document */
+function loadRow(r) {
+  if (!r) return;
+  const src = JSON.parse(JSON.stringify(r));
+  const data = Object.assign(blank(), src, { unclear: '' });
+  if (!Array.isArray(data.lines) || !data.lines.length) data.lines = blank().lines;
+  const old = queue.findIndex(q => q.docId === r.id);
+  if (old >= 0) { closeDlg(); select(old); return; }
+  queue.push({ id: 'q' + Math.random().toString(36).slice(2, 9), blob: null, url: r.assetId ? '/_blob/' + encodeURIComponent(r.assetId) : '',
+    status: 'saved', err: '', data, docId: r.id, assetId: r.assetId || '', createdAt: r.createdAt || '' });
+  closeDlg(); select(queue.length - 1);
+  $('#form').scrollIntoView({ block: 'start' });
+  toast('แก้ไขในฟอร์มแล้วกดบันทึก');
+}
+
+let company = { name: '', taxId: '' };
+function renderCo() {
+  const b = $('#coBtn');
+  b.className = 'chip ' + (company.taxId ? 'on' : 'off');
+  b.lastChild.textContent = company.taxId ? 'บริษัทเรา: ' + (company.name || company.taxId) : 'ตั้งข้อมูลบริษัทเรา';
+}
+$('#coBtn').addEventListener('click', () => {
+  if (!db) { toast('ต้องเชื่อมต่อที่เก็บกลางก่อน'); return; }
+  openDlg(`<h3>ข้อมูลบริษัทเรา</h3><p>ใช้ตรวจว่าบิลออกในนามบริษัทเรา ชื่อและเลขผู้เสียภาษีถูกต้อง ทุกเครื่องใช้ข้อมูลชุดเดียวกัน</p>
+    <div class="fgrid"><label class="f w2">ชื่อบริษัท<input id="coName" value="${esc(company.name)}"></label><label class="f">เลขผู้เสียภาษี 13 หลัก<input id="coTax" inputmode="numeric" value="${esc(company.taxId)}"></label></div>
+    <div class="acts"><button type="button" class="btn" data-close>ยกเลิก</button><button type="button" class="btn dark" id="coSave">บันทึก</button></div>`);
 });
 
 $('#copyBtn').addEventListener('click', async () => {
@@ -595,6 +701,11 @@ function renderStat() {
   chip('#c-img', !!assets, assets ? 'เก็บรูปบิล: พร้อม' : 'เก็บรูปบิล: ใช้ไม่ได้');
 }
 function subscribe() {
+  db.doc('config/company').onSnapshot(snap => {
+    const v = snap.exists ? snap.data() : {};
+    company = { name: String(v.name || ''), taxId: String(v.taxId || '') };
+    renderCo(); recheck();
+  }, () => {});
   const timer = setTimeout(() => { if (!loaded) $('#list').innerHTML = '<div class="empty">ยังโหลดบิลที่บันทึกไม่ได้ ตรวจอินเทอร์เน็ต ระบบจะลองต่อเอง</div>'; }, 10000);
   db.collection('bills').orderBy('createdAt', 'desc').limit(500).onSnapshot(snap => {
     rows = snap.docs.map(s => Object.assign({ id: s.id }, s.data()));
